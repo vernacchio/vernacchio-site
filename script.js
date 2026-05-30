@@ -1,11 +1,18 @@
 const menu = document.querySelector('#mobile-menu');
 const menuLinks = document.querySelector('.navbar__menu');
 
-menu.addEventListener('click', function() {
-    menu.classList.toggle('is-active');
-    menuLinks.classList.toggle('active');
-});
+if (menu && menuLinks) {
+    menu.addEventListener('click', function () {
+        menu.classList.toggle('is-active');
+        menuLinks.classList.toggle('active');
+    });
+}
 
-//function to make logos move
-const logos = document.querySelector(".rotating-logos__track").cloneNode(true);
-document.querySelector(".rotating-logos").appendChild(logos);
+// Duplicate the logo track only when the rotating logos block exists.
+const rotatingTrack = document.querySelector('.rotating-logos__track');
+const rotatingContainer = document.querySelector('.rotating-logos');
+
+if (rotatingTrack && rotatingContainer) {
+    const logos = rotatingTrack.cloneNode(true);
+    rotatingContainer.appendChild(logos);
+}

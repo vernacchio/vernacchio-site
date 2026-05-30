@@ -8,49 +8,13 @@
             <!-- Global then article-specific CSS -->
             <link rel="stylesheet" href="../css/styles.css">
             <link rel="stylesheet" href="../css/article_styles.css">
-
-            <!-- Favicons (note the ../ from /articles/) -->
-            <link rel="icon" type="image/png" sizes="16x16" href="../images/favicon-16.png">
-            <link rel="icon" type="image/png" sizes="32x32" href="../images/favicon-32.png">
-            <link rel="icon" type="image/png" sizes="48x48" href="../images/favicon-48.png">
-            <link rel="icon" type="image/png" sizes="96x96" href="../images/favicon-96.png">
-            <link rel="icon" type="image/png" sizes="144x144" href="../images/favicon-144.png">
-            <link rel="icon" type="image/png" sizes="192x192" href="../images/favicon-192.png">
-            <link rel="icon" type="image/png" sizes="512x512" href="../images/favicon-512.png">
-
-            <!-- Open Graph -->
-            <meta property="og:title" content="Vernacch.io">
-            <meta property="og:description" content="A Student-Led Equity Research Publication: Breaking down events on a Macro and Micro level">
-            <meta property="og:image" content="https://vernacch.io/images/vernacchio-preview.png">
-            <meta property="og:image:width" content="512">
-            <meta property="og:image:height" content="512">
-            <meta property="og:url" content="https://vernacch.io">
-            <meta property="og:type" content="website">
-            <meta name="twitter:card" content="summary">
+            <script src="./article_head.js"></script>
+            <script src="./article_design.js" defer></script>
         </head>
 
-    <body> 
-        <body>
-  <header>
-        <nav class="navbar" role="navigation" aria-label="main navigation">
-        <div class="navbar__container">
-            <a href="/" id="navbar__logo">Vernacch.io</a>
-            <ul class="navbar__menu">
-                <li class="navbar__item"><a href="/" class="navbar__links">Home</a></li>
-                <li class="navbar__item"><a href="/Articles.html" class="navbar__links">Articles</a></li>
-                <li class="navbar__btn mobile"><a href="/signup.html" class="button">Sign Up</a></li>
-            </ul>
-            <div class="navbar__btn desktop"><a href="/signup.html" class="button">Sign Up</a></div>
-            <button class="navbar__toggle" id="mobile-menu" aria-label="Toggle Navigation" aria-expanded="false">
-                <i class="fa-solid fa-bars"></i>
-            </button>
-        </div>
-        </nav>
-    </header>
-        <div class="main-container"> 
-            <h1>Vernacch.io</h1> 
-            <h2><sub>A Breakdown of My Trades, from Macro Trends to Company-Specific Catalysts</sub></h2> 
-            <hr> 
+    <body>
+        <div id="article-design-root"></div>
+        <div class="main-container">
             <p>June-August Edition, 2025, Issue 1</p> 
             <h2>A personal note</h2> 
             <p>I remember being 14 on a holiday in France, asking my dad for his phone to check how Apple's shares were doing. To me, it was a game — the price went up, a green bar appeared, and I was happy; the price went down, a red bar appeared, and I was still fascinated. I’ve always been enthralled by what makes a company valuable. Without sophisticated resources, on the same holiday, I picked up an autobiography called <em>Elon Musk</em>, teaching me an invaluable lesson: the people behind a company are just as important as its financials. You can have your views on his ownership methods in the present day, however his rise to wealth was certainly one characterised by grit, determination, and immense leadership. A character who taught himself rocket science in the development of SpaceX exemplifies the level of commitment a start-up company needs to reach for the stars (no pun intended). His commitment to reinvesting profits from the likes of Zip2 into PayPal, and then investing over $100m from eBay's acquisition in 2002 to grow SpaceX despite three failed first tests and public scrutiny exemplifies qualities of good leadership. This perspective has fueled my interest in finance, where I look to the future with a strong interest in Markets and Private Equity, building the skills and knowledge to succeed in this field. As a part of my University's Trading Society (Equities), I'm keen on developing my understanding of hedging strategies and options to incorporate them into my trading strategy. I'm also currently developing my Python skills, and hope to build prediction models to further enhance my trading strategy and intuition. </p> 
@@ -96,6 +60,7 @@
                     </div>
                 </div>
             </section>
-        </div> 
-    </body> 
-    </html>
+        </div>
+        <script src="../script.js"></script>
+    </body>
+</html>
