@@ -48,13 +48,13 @@
                         <a href="/articles/edition1.html" class="navbar__links">Articles</a>
                     </li>
                     <li class="navbar__btn mobile">
-                        <a href="/signup.html" class="button">Sign Up</a>
+                        <a href="#" class="button" data-signup-trigger>Sign Up</a>
                     </li>
                 </ul>
 
 
                 <div class="navbar__btn desktop"> 
-                    <a href="/signup.html" class="button">Sign Up</a>
+                    <a href="#" class="button" data-signup-trigger>Sign Up</a>
                 </div>
 
                 <button 
@@ -78,7 +78,7 @@
                     <p>
                         Built to level-up writers and readers, together.
                     </p>
-                    <button class="hero__btn">Sign Up</button>
+                    <button class="hero__btn" data-signup-trigger type="button">Sign Up</button>
                 </div>
                 <div class="hero__image">
                     <img 
@@ -106,40 +106,113 @@
 <!-- articles section -->
 <section class="articles">
     <h2 class="articles__heading">Latest Articles</h2>
-        <div class="cards">
-            <div class="card">
-                <img src="/images/article-1.png" alt="Article 1 Image" class="card__image" />
-                <div class="card__content">
-                    <h3 class="card__title">Edition 1 </h3>
-                    <p class="card__description">Exploring companies including Alphabet, JPMorgan and more...</p>
-                    <a href="/articles/edition1.html" class="card__link">Read More</a>
-                </div>
-                <div class="card__info"></div>
-                    <div>
-                        <a href ="./" class="card__link">View Publication</a>
-                    </div>
+    <div class="cards">
+        <div class="card card--feature">
+            <div class="card__visual">
+                <img src="/images/coming-soon.png" alt="Coming soon macroeconomics image" class="card__image" />
+                <span class="card__badge">Current publication</span>
             </div>
-
-            <div class="card">
-                <img src="/images/coming-soon.png" alt="Article 2 Image" class="card__image" />
-                <div class="card__content">
-                    <h3 class="card__title">Edition 2 - Soon 2026</h3>
-                    <p class="card__description">Where is the AI trade heading? Exploring Applied Optoelectronics (AAOI) and HyperLiquid (PURR).</p>
-                    <a href="/articles/ai-healthcare.html" class="card__link">COMING SOON</a>
-                </div>
-            </div>
-
-            <div class="card">
-                <img src="/images/coming-soon.png" alt="Article 3 Image" class="card__image" />
-                <div class="card__content">
-                    <h3 class="card__title">Edition 3 - Soon 2026</h3>
-                    <p class="card__description">TBC</p>
-                    <a href="/articles/blockchain-applications.html" class="card__link">COMING SOON</a>
+            <div class="card__content">
+                <span class="card__eyebrow">Premium publication</span>
+                <h3 class="card__title">Coming Soon</h3>
+                <p class="card__description">Macroeconomic articles and views linking macroeconomics across assets, including a markets dashboard covering rates, FX, commodities, credit and equities.</p>
+                <p class="card__detail">A cross-asset lens designed to connect macro narratives with investment context across rates, currencies, commodities, credit and equities.</p>
+                <div class="card__actions">
+                    <a href="/articles/edition1.html" class="card__link card__link--primary">Check out!</a>
+                    <span class="card__meta">Existing publication: The Alphabet play</span>
                 </div>
             </div>
         </div>
+    </div>
 </section>
     </main>
+
+    <div class="signup-modal" id="signup-modal" aria-hidden="true">
+        <div class="signup-modal__backdrop" data-close-signup></div>
+        <div class="signup-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="signup-modal-title">
+            <button class="signup-modal__close" type="button" aria-label="Close sign up form" data-close-signup>&times;</button>
+            <p class="signup-modal__eyebrow">Stay in the loop</p>
+            <h2 id="signup-modal-title">Get notified when the next publication drops</h2>
+            <p class="signup-modal__text">Join the mailing list for fresh macro insights, publication releases and market updates.</p>
+            <form class="signup-modal__form" id="signup-form" data-signup-form>
+                <label class="signup-modal__label" for="signup-email">Email address</label>
+                <input id="signup-email" type="email" name="email" placeholder="you@example.com" required />
+                <button type="submit" class="signup-modal__submit">Notify me</button>
+            </form>
+            <p class="signup-modal__success" aria-live="polite"></p>
+        </div>
+    </div>
+
+    <script>
+        window.BREVO_SIGNUP_URL = 'https://0add9222.sibforms.com/serve/MUIFAC2gZH-fPsK2L_eN7gZsMwadCBJlfm775HoQDvorHylQxLaZy_mm9VGVW6v6jaoChcpYn0YHHHRNC2g1EtHFkRHu0BDdiEx5RQhIN5VbBWSiceWjM_b9tN8Wt39i2SQJtphHR_Wqem5S1lvtySDsEEImNOVx_fJrxlsc1L8DuxM5MHJDG5SpKX5lS3ZQD-peTiLIWfaErSwHRQ==';
+    </script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const modal = document.getElementById('signup-modal');
+            const triggers = document.querySelectorAll('[data-signup-trigger]');
+
+            if (!modal || !triggers.length) return;
+
+            const form = document.getElementById('signup-form');
+            const successText = document.querySelector('.signup-modal__success');
+            const closeButtons = modal.querySelectorAll('[data-close-signup]');
+
+            function openModal() {
+                modal.classList.add('is-open');
+                modal.setAttribute('aria-hidden', 'false');
+                const emailInput = document.getElementById('signup-email');
+                if (emailInput) {
+                    setTimeout(function () {
+                        emailInput.focus();
+                    }, 100);
+                }
+            }
+
+            function closeModal() {
+                modal.classList.remove('is-open');
+                modal.setAttribute('aria-hidden', 'true');
+                if (form) form.reset();
+                if (successText) successText.textContent = '';
+            }
+
+            triggers.forEach(function (button) {
+                button.addEventListener('click', function (event) {
+                    event.preventDefault();
+                    openModal();
+                });
+            });
+
+            closeButtons.forEach(function (button) {
+                button.addEventListener('click', closeModal);
+            });
+
+            modal.addEventListener('click', function (event) {
+                if (event.target === modal || event.target.hasAttribute('data-close-signup')) {
+                    closeModal();
+                }
+            });
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape' && modal.classList.contains('is-open')) {
+                    closeModal();
+                }
+            });
+
+            if (form) {
+                form.addEventListener('submit', function (event) {
+                    event.preventDefault();
+                    const emailInput = document.getElementById('signup-email');
+                    if (emailInput && emailInput.value.trim()) {
+                        if (successText) {
+                            successText.textContent = 'Thanks! Looking forward to sharing publication updates with you';
+                        }
+                        form.reset();
+                    }
+                });
+            }
+        });
+    </script>
     <script src="script.js"></script>
     </body>
 </html>
