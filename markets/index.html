@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="A cross-asset markets dashboard from Vernacch.io." />
+    <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
+    <title>Markets – Vernacch.io</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <script src="https://kit.fontawesome.com/fcc846d5ca.js" crossorigin="anonymous"></script>
+</head>
+<body class="markets-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links active" aria-current="page">Markets</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="markets">
+        <section class="markets__intro" aria-labelledby="markets-title">
+            <p class="markets__eyebrow">Vernacch.io · Cross-asset view</p>
+            <div class="markets__heading">
+                <div>
+                    <h1 id="markets-title">Markets dashboard</h1>
+                    <p class="markets__subtitle">A macro lens on rates, currencies, commodities and equities.</p>
+                </div>
+                <p class="markets__status"><span aria-hidden="true"></span> Data feed not connected</p>
+            </div>
+        </section>
+
+        <section class="markets__section" aria-labelledby="overview-title">
+            <div class="markets__section-heading">
+                <div>
+                    <p class="markets__eyebrow">The big picture</p>
+                    <h2 id="overview-title">Market overview</h2>
+                </div>
+                <p class="markets__as-of">Values will appear when a data source is connected.</p>
+            </div>
+
+            <div class="markets__grid">
+                <article class="market-card">
+                    <div class="market-card__topline">
+                        <p class="market-card__category">Rates</p>
+                        <span class="market-card__symbol">US 10Y</span>
+                    </div>
+                    <h3>US Treasury yield</h3>
+                    <p class="market-card__value" aria-label="No data available">—<span>%</span></p>
+                    <p class="market-card__note">10-year benchmark</p>
+                </article>
+                <article class="market-card">
+                    <div class="market-card__topline">
+                        <p class="market-card__category">Currencies</p>
+                        <span class="market-card__symbol">EUR/USD</span>
+                    </div>
+                    <h3>Euro / US dollar</h3>
+                    <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__note">Major currency pair</p>
+                </article>
+                <article class="market-card">
+                    <div class="market-card__topline">
+                        <p class="market-card__category">Currencies</p>
+                        <span class="market-card__symbol">DXY</span>
+                    </div>
+                    <h3>US dollar index</h3>
+                    <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__note">Broad dollar strength</p>
+                </article>
+                <article class="market-card">
+                    <div class="market-card__topline">
+                        <p class="market-card__category">Commodities</p>
+                        <span class="market-card__symbol">GOLD</span>
+                    </div>
+                    <h3>Gold</h3>
+                    <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__note">Spot price · USD</p>
+                </article>
+                <article class="market-card">
+                    <div class="market-card__topline">
+                        <p class="market-card__category">Equities</p>
+                        <span class="market-card__symbol">S&amp;P 500</span>
+                    </div>
+                    <h3>US large-cap equities</h3>
+                    <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__note">Broad US equity benchmark</p>
+                </article>
+            </div>
+        </section>
+
+        <section class="stock-pick" aria-labelledby="stock-pick-title">
+            <div class="stock-pick__heading">
+                <div>
+                    <p class="markets__eyebrow">A personal market note</p>
+                    <h2 id="stock-pick-title">Theo’s stock pick</h2>
+                </div>
+                <span class="stock-pick__disclaimer">Personal research · Not investment advice</span>
+            </div>
+
+            <div class="stock-pick__panel">
+                <div class="stock-pick__details">
+                    <div class="stock-pick__controls">
+                        <div>
+                            <p class="stock-pick__label">In the spotlight</p>
+                            <h3 data-pick-name>Your next conviction?</h3>
+                            <p class="stock-pick__ticker" data-pick-ticker>Choose a pick to get started</p>
+                        </div>
+                        <label class="stock-pick__select-label" for="featured-pick-select">
+                            Featured pick
+                            <select id="featured-pick-select" data-featured-pick-select disabled>
+                                <option value="">No picks added yet</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <p class="stock-pick__empty" data-pick-empty>
+                        Your best ideas deserve a little spotlight. Add picks to
+                        <code>markets/stock-picks-data.js</code> to feature one here.
+                    </p>
+
+                    <div class="stock-pick__metrics" aria-label="Featured stock performance">
+                        <div class="stock-pick__metric">
+                            <span>Current price</span>
+                            <strong data-pick-current-price>—</strong>
+                            <small data-pick-quote-date>Awaiting a market data feed</small>
+                        </div>
+                        <div class="stock-pick__metric">
+                            <span>Price when picked</span>
+                            <strong data-pick-entry-price>—</strong>
+                            <small data-pick-entry-date>Entry date not set</small>
+                        </div>
+                        <div class="stock-pick__metric stock-pick__metric--return" data-pick-return-card>
+                            <span>Since the pick</span>
+                            <strong data-pick-return>—</strong>
+                            <small data-pick-return-amount>Price change · excludes dividends</small>
+                        </div>
+                    </div>
+
+                    <div class="stock-pick__actions">
+                        <button type="button" class="stock-pick__thesis-button" data-thesis-open>
+                            The thinking behind it <span aria-hidden="true">↗</span>
+                        </button>
+                        <button
+                            type="button"
+                            class="stock-pick__history-button"
+                            data-history-toggle
+                            aria-expanded="false"
+                            aria-controls="previous-picks"
+                        >
+                            Browse previous picks
+                        </button>
+                    </div>
+                </div>
+
+                <aside class="stock-pick__aside" aria-label="About Theo's stock picks">
+                    <span class="stock-pick__orbit stock-pick__orbit--outer" aria-hidden="true"></span>
+                    <span class="stock-pick__orbit stock-pick__orbit--inner" aria-hidden="true"></span>
+                    <span class="stock-pick__spark" aria-hidden="true">✳</span>
+                    <p class="stock-pick__aside-label">Ideas, with a point of view.</p>
+                    <p class="stock-pick__aside-copy">
+                        Every pick comes with an entry price, a thesis, and a track record — wins and losses alike.
+                    </p>
+                    <span class="stock-pick__aside-foot">THESIS / CONVICTION / REVIEW</span>
+                </aside>
+            </div>
+
+            <div class="stock-pick__history" id="previous-picks" data-pick-history hidden>
+                <div class="stock-pick__history-heading">
+                    <div>
+                        <p class="markets__eyebrow">The record</p>
+                        <h3>Previous picks</h3>
+                    </div>
+                    <p>Past performance is not a guide to future results.</p>
+                </div>
+                <p class="stock-pick__history-empty" data-history-empty>
+                    No previous picks yet. Once ideas are added, their performance will live here.
+                </p>
+                <div class="stock-pick__history-list" data-history-list></div>
+            </div>
+        </section>
+
+        <section class="markets__context" aria-labelledby="context-title">
+            <div>
+                <p class="markets__eyebrow">Coming next</p>
+                <h2 id="context-title">From market data to context</h2>
+            </div>
+            <p>
+                Historical charts, yield curves and cross-asset comparisons will be added alongside a
+                connected data source. No values are displayed until they can be sourced reliably.
+            </p>
+        </section>
+    </main>
+
+    <footer class="markets__footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+    </footer>
+
+    <dialog class="pick-dialog" data-thesis-dialog aria-labelledby="pick-dialog-title">
+        <div class="pick-dialog__top">
+            <p class="markets__eyebrow">The thesis</p>
+            <button type="button" class="pick-dialog__close" data-thesis-close aria-label="Close reasoning dialog">&times;</button>
+        </div>
+        <h2 id="pick-dialog-title" data-thesis-title>No pick selected</h2>
+        <p class="pick-dialog__meta" data-thesis-meta></p>
+        <p class="pick-dialog__body" data-thesis-body>
+            Choose a stock pick to see the reasoning behind it.
+        </p>
+        <p class="pick-dialog__note">A personal view, not a recommendation to buy or sell.</p>
+    </dialog>
+
+    <script src="/markets/stock-picks-data.js"></script>
+    <script src="/markets/stock-picks.js"></script>
+    <script src="/script.js"></script>
+    <script type="module" src="/markets/js/app.js"></script>
+</body>
+</html>

@@ -5,6 +5,7 @@ if (menu && menuLinks) {
     menu.addEventListener('click', function () {
         menu.classList.toggle('is-active');
         menuLinks.classList.toggle('active');
+        menu.setAttribute('aria-expanded', menuLinks.classList.contains('active') ? 'true' : 'false');
     });
 }
 
