@@ -43,10 +43,10 @@
         'A Student-Led Equity Research Publication: Breaking down events on a Macro and Micro level',
         true
     );
-    ensureMeta('og:image', 'https://vernacch.io/images/vernacchio-preview.png', true);
+    ensureMeta('og:image', 'https://vernacchio.live/images/vernacchio-preview.png', true);
     ensureMeta('og:image:width', '512', true);
     ensureMeta('og:image:height', '512', true);
-    ensureMeta('og:url', 'https://vernacch.io', true);
+    ensureMeta('og:url', 'https://vernacchio.live', true);
     ensureMeta('og:type', 'website', true);
     ensureMeta('twitter:card', 'summary', false);
 })();
