@@ -1,0 +1,18 @@
+# GitHub Pages (Jekyll) build settings.
+# The site itself is plain HTML/CSS/JS; this file only keeps development
+# files in the repository out of the published site at https://vernacchio.live.
+# Note: on GitHub Pages (Jekyll 3) this list replaces Jekyll's default
+# exclude list, so the relevant defaults are repeated here.
+exclude:
+  - CLAUDE.md
+  - AGENTS.md
+  - README.md
+  - package.json
+  - package-lock.json
+  - node_modules
+  - vendor
+  - Gemfile
+  - Gemfile.lock
+  - test
+  - tests
+  - vitest.config.*
