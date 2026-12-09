@@ -7,7 +7,7 @@ This repository contains the frontend for the website served at https://vernacch
 
 The site is hosted using GitHub Pages from the `main` branch, with the custom domain set in `CNAME` (`vernacchio.live`). "Vernacch.io" is the brand name used in the logo, titles and visual identity. It is not a served domain, so absolute URLs (Open Graph tags, canonical links) must use `https://vernacchio.live`.
 
-Shared project records live in the parent folder, outside this repository: `../CLAUDE.md`, `../PROJECT_STATUS.md`, `../ROADMAP.md` and `../DECISIONS.md`.
+Shared project records live in the parent folder, outside this repository: `../PLAN.md` (the canonical working plan and session handover; read it first), `../CLAUDE.md`, `../PROJECT_STATUS.md`, `../ROADMAP.md` and `../DECISIONS.md`.
 
 The Markets Dashboard is a central development priority. It should evolve into a professional macroeconomic and financial markets research platform.
 
