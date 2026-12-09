@@ -678,9 +678,84 @@ a.quote:hover {
     height: 2px;
 }
 
-.chart__swatch--0 { background: #1f5f9e; }
-.chart__swatch--1 { background: #c0642a; }
-.chart__swatch--2 { background: #8a5bb0; }
+.chart__swatch--latest { background: #2f2d2d; }
+.chart__swatch--comparison { background: #8a847c; }
+
+/* Yield curve (W-07, D-023) */
+
+.chart__area {
+    stroke: none;
+}
+
+.chart__segment {
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.chart__line--comparison {
+    stroke-width: 1.5;
+}
+
+.chart__value-label {
+    fill: #2f2d2d;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.curve-compare {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.curve-compare__label {
+    color: #8a847c;
+    font-size: 0.72rem;
+}
+
+.curve-compare__date {
+    padding: 0.2rem 0.35rem;
+    border: 1px solid rgba(73, 71, 71, 0.25);
+    border-radius: 4px;
+    background: #fffdf9;
+    color: #494747;
+    font: inherit;
+    font-size: 0.75rem;
+}
+
+.curve-shape {
+    margin: 0.6rem 0 0.2rem;
+    color: #2f2d2d;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.95rem;
+}
+
+.curve-shape:empty,
+.curve-message:empty {
+    display: none;
+}
+
+.curve-message {
+    margin-top: 0.4rem;
+    color: #8a2e1a;
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.chart-legend--curve {
+    margin-top: 0.6rem;
+}
+
+.chart-legend__spreads {
+    color: #5f5a54;
+    font-variant-numeric: tabular-nums;
+}
+
+.curve-key {
+    margin-top: 0.35rem;
+    color: #77716a;
+}
 
 .chart__note {
     margin-top: 0.5rem;

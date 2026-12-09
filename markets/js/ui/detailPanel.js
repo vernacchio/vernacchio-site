@@ -1,8 +1,9 @@
 import { getIndicator } from '../indicators.js';
-import { daysBefore, shiftDate, valueOnOrBefore } from '../data/seriesClient.js';
-import { renderCurveChart, renderTimeSeriesChart, observeWidth, SERIES_COLORS, SERIES_DASHES } from './charts.js';
+import { daysBefore, isoDate } from '../data/seriesClient.js';
+import { COMPARISON_COLOR, COMPARISON_DASHES, renderCurveChart, renderTimeSeriesChart, observeWidth, SEGMENT_COLORS } from './charts.js';
+import { buildCurveSnapshots, curveSpreads, describeCurveShape, MAX_SNAPSHOT_GAP_DAYS, snapshotAt } from './curve.js';
 import { h, clear } from './dom.js';
-import { describeMove, DIRECTION_MARKS, formatObservationDate, formatRetrievedAt, formatValue } from './format.js';
+import { describeMove, DIRECTION_MARKS, formatBasisPoints, formatObservationDate, formatRetrievedAt, formatValue } from './format.js';
 import { hasValue, renderQuote } from './renderOverview.js';
 import { mountTradingViewWidget } from './tradingview.js';
 
@@ -16,6 +17,12 @@ export const RANGES = Object.freeze([
 
 const DEFAULT_RANGE = '1y';
 const CURVE_LOOKBACK_DAYS = 400;
+// Earliest date with every curve tenor on FRED (DGS30 starts 15 Feb 1977).
+const CURVE_EARLIEST_DATE = '1977-02-15';
+const CURVE_PRESETS = Object.freeze([
+    Object.freeze({ id: '1m', label: '1M earlier', name: 'Compare with one month earlier' }),
+    Object.freeze({ id: '1y', label: '1Y earlier', name: 'Compare with one year earlier' })
+]);
 
 const SOURCE_NOTES = Object.freeze({
     rates: 'Source: Federal Reserve H.15 via FRED (Federal Reserve Bank of St. Louis). End-of-day yields, published the next business day. Spreads are calculated here from same-day observations.',
@@ -46,30 +53,8 @@ function rangeSummary(meta, points, range) {
         + ' · Low ' + formatValue(meta, Math.min.apply(null, values));
 }
 
-// The curve on three dates: the latest common observation, one month and one year earlier.
-export function buildCurveSnapshots(tenorSeries) {
-    if (tenorSeries.some(function (series) { return !series.points.length; })) return [];
-    const latest = tenorSeries.map(function (series) {
-        return series.points[series.points.length - 1].date;
-    }).sort()[0];
-    const targets = [
-        { label: 'Latest', date: latest },
-        { label: '1 month earlier', date: shiftDate(latest, { months: 1 }) },
-        { label: '1 year earlier', date: shiftDate(latest, { years: 1 }) }
-    ];
-    return targets.map(function (target) {
-        const observations = tenorSeries.map(function (series) {
-            return valueOnOrBefore(series.points, target.date);
-        });
-        if (observations.some(function (observation) { return !observation; })) return null;
-        const dates = observations.map(function (observation) { return observation.date; }).sort();
-        return {
-            label: target.label,
-            date: dates[dates.length - 1],
-            values: observations.map(function (observation) { return observation.value; })
-        };
-    }).filter(Boolean);
-}
+// Re-exported for existing callers; the curve rules live in curve.js.
+export { buildCurveSnapshots };
 
 export function createDetailPanel(assetClass, { seriesClient, now = Date.now } = {}) {
     const panel = h('section', {
@@ -88,6 +73,9 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     let initialised = false;
     let chartRequest = 0;
     let chartData = null;
+    let curveCompare = '1y';
+    let curveDate = null;
+    let curveRequest = 0;
 
     // Header
     panel.appendChild(h('header', { className: 'detail__head' }, [
@@ -187,21 +175,58 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     // Yield curve
     let curveElements = null;
     if (assetClass.curve) {
+        const presetButtons = CURVE_PRESETS.map(function (preset) {
+            const button = h('button', {
+                type: 'button',
+                className: 'range__button',
+                'aria-pressed': String(preset.id === curveCompare),
+                dataset: { curveCompare: preset.id },
+                text: preset.label
+            });
+            button.setAttribute('aria-label', preset.name);
+            button.addEventListener('click', function () { compareCurveWith(preset.id); });
+            return button;
+        });
+        const dateInput = h('input', {
+            type: 'date',
+            className: 'curve-compare__date',
+            min: CURVE_EARLIEST_DATE,
+            dataset: { curveDate: '' }
+        });
+        dateInput.addEventListener('change', function () {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) compareCurveWith('date', dateInput.value);
+        });
         curveElements = {
             chart: h('div', { className: 'chart', dataset: { curveChart: '' } }),
-            legend: h('ul', { className: 'chart-legend' }),
+            legend: h('ul', { className: 'chart-legend chart-legend--curve', dataset: { curveLegend: '' } }),
+            shape: h('p', { className: 'curve-shape', dataset: { curveShape: '' } }),
+            message: h('p', { className: 'curve-message', role: 'status', dataset: { curveMessage: '' } }),
+            presetButtons: presetButtons,
+            dateInput: dateInput,
             data: null
         };
         panel.appendChild(h('figure', { className: 'detail-curve' }, [
             h('div', { className: 'detail-chart__head' }, [
                 h('figcaption', null, [
                     h('span', { className: 'detail-chart__title', text: 'Treasury yield curve' }),
-                    h('span', { className: 'detail-chart__summary', text: 'Yield by maturity, latest against one month and one year earlier' })
+                    h('span', { className: 'detail-chart__summary', text: 'Yield by maturity, latest against an earlier date' })
                 ]),
-                curveElements.legend
+                h('div', { className: 'curve-compare', role: 'group', 'aria-label': 'Compare the latest curve with' }, [
+                    h('span', { className: 'curve-compare__label', text: 'Compare with' }),
+                    presetButtons[0],
+                    presetButtons[1],
+                    h('label', { className: 'curve-compare__other' }, [
+                        h('span', { className: 'visually-hidden', text: 'Another date' }),
+                        dateInput
+                    ])
+                ])
             ]),
+            curveElements.shape,
             curveElements.chart,
-            h('p', { className: 'chart__note', text: 'Maturities are spaced in proportion to their length. A curve that slopes upwards pays more for lending longer; when short yields sit above long yields the curve is inverted, which markets often read as an expectation of future rate cuts.' })
+            curveElements.message,
+            curveElements.legend,
+            curveKey(),
+            h('p', { className: 'chart__note', text: 'Maturities are spaced in proportion to their length. A curve that slopes upwards pays more for lending longer. When shorter maturities yield more than longer ones the curve is inverted, which markets often read as an expectation of future rate cuts. Each step of the latest curve is coloured by its direction; flat means within ±5 bp, and the whole curve is called flat when the 2s10s spread is within ±10 bp (a convention of this site, not a market standard).' })
         ]));
         observeWidth(curveElements.chart, function () {
             if (curveElements.data && !panel.hidden) renderCurveChart(curveElements.chart, curveElements.data);
@@ -256,32 +281,77 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
         }
     }
 
+    function compareCurveWith(id, date) {
+        curveCompare = id;
+        if (id === 'date') curveDate = date;
+        curveElements.presetButtons.forEach(function (button) {
+            button.setAttribute('aria-pressed', String(button.dataset.curveCompare === id));
+        });
+        if (id !== 'date') curveElements.dateInput.value = '';
+        loadCurve();
+    }
+
     async function loadCurve() {
         if (!curveElements || !seriesClient) return;
+        const request = ++curveRequest;
         setLoading(curveElements.chart, 'Loading the yield curve…');
+        curveElements.message.textContent = '';
         try {
+            const tenors = assetClass.curve.map(function (tenor) {
+                return { label: tenor.label, years: Number.parseInt(tenor.label, 10) };
+            });
             const from = daysBefore(now(), CURVE_LOOKBACK_DAYS);
             const tenorSeries = await Promise.all(assetClass.curve.map(function (tenor) {
                 return seriesClient.fetchSeries(tenor.id, { from: from });
             }));
-            const snapshots = buildCurveSnapshots(tenorSeries);
-            curveElements.data = {
-                tenors: assetClass.curve.map(function (tenor) {
-                    return { label: tenor.label, years: Number.parseInt(tenor.label, 10) };
-                }),
-                snapshots: snapshots,
-                meta: getIndicator('us10y')
-            };
+            let snapshots = buildCurveSnapshots(tenorSeries, curveCompare === 'date' ? [] : [curveCompare]);
+            if (!snapshots.length) throw new Error('No complete latest curve.');
+            curveElements.dateInput.max = isoDate(Date.parse(snapshots[0].date + 'T00:00:00Z') - 24 * 60 * 60 * 1000);
+
+            if (curveCompare === 'date' && curveDate) {
+                if (curveDate >= snapshots[0].date || curveDate < CURVE_EARLIEST_DATE) {
+                    curveElements.message.textContent = 'Choose a date between ' + formatObservationDate(CURVE_EARLIEST_DATE)
+                        + ' and ' + formatObservationDate(curveElements.dateInput.max) + '.';
+                } else {
+                    const pastSeries = await Promise.all(assetClass.curve.map(function (tenor) {
+                        return seriesClient.fetchSeries(tenor.id, {
+                            from: isoDate(Date.parse(curveDate + 'T00:00:00Z') - 2 * MAX_SNAPSHOT_GAP_DAYS * 24 * 60 * 60 * 1000),
+                            to: curveDate
+                        });
+                    }));
+                    const past = snapshotAt(pastSeries, curveDate, formatObservationDate(curveDate));
+                    if (past.missing) {
+                        curveElements.message.textContent = describeMissingCurve(curveDate, past.missing.map(function (index) {
+                            return tenors[index].label;
+                        }));
+                    } else {
+                        past.label = 'Chosen date';
+                        snapshots = [snapshots[0], past];
+                    }
+                }
+            } else if (snapshots.length < 2) {
+                curveElements.message.textContent = 'No complete curve is available for the comparison date.';
+            }
+            if (request !== curveRequest) return;
+
+            curveElements.data = { tenors: tenors, snapshots: snapshots, meta: getIndicator('us10y') };
+            curveElements.shape.textContent = describeCurveShape(tenors, snapshots[0].values);
             clear(curveElements.legend);
             snapshots.forEach(function (snapshot, index) {
+                const spreads = curveSpreads(tenors, snapshot.values);
                 curveElements.legend.appendChild(h('li', null, [
-                    svgSwatch(index),
-                    h('span', { text: snapshot.label }),
-                    h('span', { className: 'chart-legend__date', text: formatObservationDate(snapshot.date) })
+                    curveSwatch(index),
+                    h('span', { className: 'chart-legend__label', text: snapshot.label }),
+                    h('span', { className: 'chart-legend__date', text: formatObservationDate(snapshot.date) }),
+                    h('span', { className: 'chart-legend__spreads', text: [
+                        spreads.twosTens === null ? '' : '2s10s ' + formatBasisPoints(spreads.twosTens),
+                        spreads.fivesThirties === null ? '' : '5s30s ' + formatBasisPoints(spreads.fivesThirties)
+                    ].filter(Boolean).join(' · ') })
                 ]));
             });
             renderCurveChart(curveElements.chart, curveElements.data);
         } catch (error) {
+            if (request !== curveRequest) return;
             console.error('Unable to load the yield curve.', error);
             setLoading(curveElements.chart, 'The yield curve is temporarily unavailable.');
         }
@@ -355,7 +425,7 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     };
 }
 
-function svgSwatch(index) {
+function swatchLine(stroke, dash, width) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'chart-legend__swatch');
     svg.setAttribute('viewBox', '0 0 24 8');
@@ -365,10 +435,38 @@ function svgSwatch(index) {
     line.setAttribute('x2', '24');
     line.setAttribute('y1', '4');
     line.setAttribute('y2', '4');
-    line.setAttribute('stroke', SERIES_COLORS[index % SERIES_COLORS.length]);
-    line.setAttribute('stroke-width', '2');
-    const dash = SERIES_DASHES[index % SERIES_DASHES.length];
+    line.setAttribute('stroke', stroke);
+    line.setAttribute('stroke-width', String(width));
     if (dash) line.setAttribute('stroke-dasharray', dash);
     svg.appendChild(line);
     return svg;
+}
+
+// Legend swatch: the latest curve solid and dark, comparisons muted and dashed.
+function curveSwatch(index) {
+    return index === 0
+        ? swatchLine('#2f2d2d', '', 2.5)
+        : swatchLine(COMPARISON_COLOR, COMPARISON_DASHES[(index - 1) % COMPARISON_DASHES.length], 1.5);
+}
+
+// Key to the colours of the latest curve's segments (DECISIONS.md D-023).
+function curveKey() {
+    return h('ul', { className: 'chart-legend curve-key', 'aria-label': 'Colour key for the latest curve' }, [
+        ['rising', 'Rising between maturities'],
+        ['flat', 'Flat (within ±5 bp)'],
+        ['falling', 'Falling: inverted']
+    ].map(function (entry) {
+        return h('li', null, [swatchLine(SEGMENT_COLORS[entry[0]], '', 2.5), h('span', { text: entry[1] })]);
+    }));
+}
+
+// Why a past curve cannot be drawn. FRED's DGS30 has no observations from
+// 19 Feb 2002 to 8 Feb 2006: the Treasury had suspended 30-year bond issuance.
+export function describeMissingCurve(date, missingLabels) {
+    let text = 'No complete curve on ' + formatObservationDate(date) + ': no ' + missingLabels.join(', ')
+        + ' observation within ' + MAX_SNAPSHOT_GAP_DAYS + ' days before that date.';
+    if (missingLabels.indexOf('30Y') >= 0 && date >= '2002-02-19' && date <= '2006-02-08') {
+        text += ' The US Treasury did not issue 30-year bonds between February 2002 and February 2006.';
+    }
+    return text;
 }

@@ -1,13 +1,21 @@
 // Hand-rolled SVG charts (DECISIONS.md D-016): no charting library, no build step.
 // Every chart is drawn from observations returned by the API; nothing is interpolated
 // or simulated. Each chart has a hover/keyboard crosshair and an accessible summary.
-import { formatAxisDate, formatObservationDate, formatValue, MINUS } from './format.js';
+import { curveSegments, describeCurveShape } from './curve.js';
+import { formatAxisDate, formatBasisPoints, formatObservationDate, formatValue, MINUS } from './format.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const SERIES_COLORS = Object.freeze(['#1f5f9e', '#c0642a', '#8a5bb0']);
 export const SERIES_DASHES = Object.freeze(['', '6 4', '2 4']);
+
+// Yield curve (D-023): the latest curve's segments are coloured by direction;
+// comparison curves are muted and dashed.
+export const SEGMENT_COLORS = Object.freeze({ rising: '#1f5f9e', flat: '#494747', falling: '#c0642a' });
+export const COMPARISON_COLOR = '#8a847c';
+export const COMPARISON_DASHES = Object.freeze(['6 4', '2 4']);
+let curveFillCount = 0;
 
 function svgElement(tag, attributes) {
     const element = document.createElementNS(SVG_NS, tag);
@@ -294,7 +302,7 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
         role: 'img',
         tabindex: 0
     });
-    svg.setAttribute('aria-label', 'US Treasury yield curve. ' + snapshots.map(function (snapshot) {
+    svg.setAttribute('aria-label', 'US Treasury yield curve. ' + describeCurveShape(tenors, snapshots[0].values) + ' ' + snapshots.map(function (snapshot) {
         return snapshot.label + ' (' + formatObservationDate(snapshot.date) + '): ' + tenors.map(function (tenor, index) {
             return tenor.label + ' ' + formatValue(meta, snapshot.values[index]);
         }).join(', ');
@@ -310,25 +318,69 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
     });
     svg.appendChild(xAxis);
 
-    // Oldest snapshot first so the latest curve is drawn on top.
-    snapshots.slice().reverse().forEach(function (snapshot) {
-        const index = snapshots.indexOf(snapshot);
+    // Comparison curves first, thin, muted and dashed, so the latest curve leads.
+    const pointsFor = function (snapshot) {
         const points = [];
         snapshot.values.forEach(function (value, tenorIndex) {
             if (Number.isFinite(value)) points.push({ x: tenors[tenorIndex].years, y: value });
         });
-        const color = SERIES_COLORS[index % SERIES_COLORS.length];
+        return points;
+    };
+    snapshots.slice(1).reverse().forEach(function (snapshot) {
+        const index = snapshots.indexOf(snapshot);
+        const points = pointsFor(snapshot);
         svg.appendChild(svgElement('path', {
             d: pathFor(points, x, y),
-            class: 'chart__line',
-            stroke: color,
-            'stroke-dasharray': SERIES_DASHES[index % SERIES_DASHES.length] || 'none'
+            class: 'chart__line chart__line--comparison',
+            stroke: COMPARISON_COLOR,
+            'stroke-dasharray': COMPARISON_DASHES[(index - 1) % COMPARISON_DASHES.length]
         }));
         points.forEach(function (point) {
             svg.appendChild(svgElement('circle', {
-                cx: x(point.x), cy: y(point.y), r: 4, class: 'chart__marker', fill: color
+                cx: x(point.x), cy: y(point.y), r: 3, class: 'chart__marker', fill: COMPARISON_COLOR
             }));
         });
+    });
+
+    // The latest curve: a faint fill beneath it, then each step between maturities
+    // coloured by direction (rising, flat or falling; DECISIONS.md D-023).
+    const latestPoints = pointsFor(snapshots[0]);
+    if (latestPoints.length > 1) {
+        curveFillCount += 1;
+        const fillId = 'curve-fill-' + curveFillCount;
+        const defs = svgElement('defs', {});
+        const gradient = svgElement('linearGradient', { id: fillId, x1: 0, y1: 0, x2: 0, y2: 1 });
+        gradient.appendChild(svgElement('stop', { offset: '0%', 'stop-color': '#494747', 'stop-opacity': 0.1 }));
+        gradient.appendChild(svgElement('stop', { offset: '100%', 'stop-color': '#494747', 'stop-opacity': 0 }));
+        defs.appendChild(gradient);
+        svg.appendChild(defs);
+        const base = y(ticks[0]);
+        svg.appendChild(svgElement('path', {
+            d: pathFor(latestPoints, x, y) + ' L' + x(latestPoints[latestPoints.length - 1].x).toFixed(2) + ',' + base.toFixed(2)
+                + ' L' + x(latestPoints[0].x).toFixed(2) + ',' + base.toFixed(2) + ' Z',
+            class: 'chart__area',
+            fill: 'url(#' + fillId + ')'
+        }));
+    }
+    curveSegments(tenors, snapshots[0].values).forEach(function (segment) {
+        const from = tenors.find(function (tenor) { return tenor.label === segment.from; });
+        const to = tenors.find(function (tenor) { return tenor.label === segment.to; });
+        svg.appendChild(svgElement('line', {
+            x1: x(from.years), y1: y(snapshots[0].values[tenors.indexOf(from)]),
+            x2: x(to.years), y2: y(snapshots[0].values[tenors.indexOf(to)]),
+            class: 'chart__segment chart__segment--' + segment.slope,
+            stroke: SEGMENT_COLORS[segment.slope]
+        }));
+    });
+    latestPoints.forEach(function (point) {
+        svg.appendChild(svgElement('circle', {
+            cx: x(point.x), cy: y(point.y), r: 4, class: 'chart__marker', fill: '#2f2d2d'
+        }));
+        const label = svgElement('text', {
+            x: x(point.x), y: y(point.y) - 10, 'text-anchor': 'middle', class: 'chart__value-label'
+        });
+        label.textContent = formatValue(meta, point.y);
+        svg.appendChild(label);
     });
 
     const crosshair = svgElement('line', {
@@ -363,12 +415,16 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
             const row = document.createElement('span');
             row.className = 'chart__tooltip-row';
             const swatch = document.createElement('i');
-            swatch.className = 'chart__swatch chart__swatch--' + snapshotIndex;
+            swatch.className = 'chart__swatch ' + (snapshotIndex === 0 ? 'chart__swatch--latest' : 'chart__swatch--comparison');
             row.appendChild(swatch);
             row.appendChild(document.createTextNode(snapshot.label + ' '));
             const value = document.createElement('strong');
             value.textContent = formatValue(meta, snapshot.values[index]);
             row.appendChild(value);
+            const latestValue = snapshots[0].values[index];
+            if (snapshotIndex > 0 && Number.isFinite(latestValue) && Number.isFinite(snapshot.values[index])) {
+                row.appendChild(document.createTextNode(' (latest ' + formatBasisPoints((latestValue - snapshot.values[index]) * 100) + ')'));
+            }
             tooltip.appendChild(row);
         });
         const topValue = Math.max.apply(null, snapshots.map(function (snapshot) {
