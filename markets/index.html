@@ -42,17 +42,26 @@
 
     <main class="markets">
         <section class="markets__intro" aria-labelledby="markets-title">
-            <div class="markets__heading">
-                <div>
-                    <p class="markets__eyebrow">Vernacch.io · Cross-asset view</p>
-                    <h1 id="markets-title">Markets dashboard</h1>
+            <div class="markets__intro-main">
+                <div class="markets__heading">
+                    <div>
+                        <p class="markets__eyebrow">Vernacch.io · Cross-asset view</p>
+                        <h1 id="markets-title">Markets dashboard</h1>
+                    </div>
+                    <p class="markets__status" data-feed-status data-state="loading" role="status">
+                        <span class="markets__status-dot" aria-hidden="true"></span>
+                        <span data-feed-status-text>Connecting to data feed…</span>
+                    </p>
                 </div>
-                <p class="markets__status" data-feed-status data-state="loading" role="status">
-                    <span class="markets__status-dot" aria-hidden="true"></span>
-                    <span data-feed-status-text>Connecting to data feed…</span>
-                </p>
+                <p class="markets__as-of" data-overview-notice data-default-text="End-of-day data from official sources, not real-time. Change is measured from the previous observation.">End-of-day data from official sources, not real-time. Change is measured from the previous observation.</p>
             </div>
-            <p class="markets__as-of" data-overview-notice data-default-text="End-of-day data from official sources, not real-time. Change is measured from the previous observation.">End-of-day data from official sources, not real-time. Change is measured from the previous observation.</p>
+
+            <aside class="portfolio-picks" aria-labelledby="portfolio-picks-title">
+                <p class="markets__eyebrow">Coming soon</p>
+                <h2 id="portfolio-picks-title" class="portfolio-picks__title">Theo’s Portfolio Picks</h2>
+                <p class="portfolio-picks__copy">A dated, public record of personal stock picks. The portfolio is still being selected.</p>
+                <button type="button" class="portfolio-picks__open" data-portfolio-open aria-haspopup="dialog">About Portfolio Picks</button>
+            </aside>
         </section>
 
         <section class="markets__board" aria-label="Market data">
@@ -70,97 +79,6 @@
                 </div>
             </div>
             <div data-panels></div>
-        </section>
-
-        <section class="stock-pick" aria-labelledby="stock-pick-title">
-            <div class="stock-pick__heading">
-                <div>
-                    <p class="markets__eyebrow">A personal market note</p>
-                    <h2 id="stock-pick-title">Theo’s stock pick</h2>
-                </div>
-                <span class="stock-pick__disclaimer">Personal research · Not investment advice</span>
-            </div>
-
-            <div class="stock-pick__panel">
-                <div class="stock-pick__details">
-                    <div class="stock-pick__controls">
-                        <div>
-                            <p class="stock-pick__label">In the spotlight</p>
-                            <h3 data-pick-name>Your next conviction?</h3>
-                            <p class="stock-pick__ticker" data-pick-ticker>Choose a pick to get started</p>
-                        </div>
-                        <label class="stock-pick__select-label" for="featured-pick-select">
-                            Featured pick
-                            <select id="featured-pick-select" data-featured-pick-select disabled>
-                                <option value="">No picks added yet</option>
-                            </select>
-                        </label>
-                    </div>
-
-                    <p class="stock-pick__empty" data-pick-empty>
-                        Your best ideas deserve a little spotlight. Add picks to
-                        <code>markets/stock-picks-data.js</code> to feature one here.
-                    </p>
-
-                    <div class="stock-pick__metrics" aria-label="Featured stock performance">
-                        <div class="stock-pick__metric">
-                            <span>Current price</span>
-                            <strong data-pick-current-price>—</strong>
-                            <small data-pick-quote-date>Awaiting a market data feed</small>
-                        </div>
-                        <div class="stock-pick__metric">
-                            <span>Price when picked</span>
-                            <strong data-pick-entry-price>—</strong>
-                            <small data-pick-entry-date>Entry date not set</small>
-                        </div>
-                        <div class="stock-pick__metric stock-pick__metric--return" data-pick-return-card>
-                            <span>Since the pick</span>
-                            <strong data-pick-return>—</strong>
-                            <small data-pick-return-amount>Price change · excludes dividends</small>
-                        </div>
-                    </div>
-
-                    <div class="stock-pick__actions">
-                        <button type="button" class="stock-pick__thesis-button" data-thesis-open>
-                            The thinking behind it <span aria-hidden="true">↗</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="stock-pick__history-button"
-                            data-history-toggle
-                            aria-expanded="false"
-                            aria-controls="previous-picks"
-                        >
-                            Browse previous picks
-                        </button>
-                    </div>
-                </div>
-
-                <aside class="stock-pick__aside" aria-label="About Theo's stock picks">
-                    <span class="stock-pick__orbit stock-pick__orbit--outer" aria-hidden="true"></span>
-                    <span class="stock-pick__orbit stock-pick__orbit--inner" aria-hidden="true"></span>
-                    <span class="stock-pick__spark" aria-hidden="true">✳</span>
-                    <p class="stock-pick__aside-label">Ideas, with a point of view.</p>
-                    <p class="stock-pick__aside-copy">
-                        Every pick comes with an entry price, a thesis, and a track record — wins and losses alike.
-                    </p>
-                    <span class="stock-pick__aside-foot">THESIS / CONVICTION / REVIEW</span>
-                </aside>
-            </div>
-
-            <div class="stock-pick__history" id="previous-picks" data-pick-history hidden>
-                <div class="stock-pick__history-heading">
-                    <div>
-                        <p class="markets__eyebrow">The record</p>
-                        <h3>Previous picks</h3>
-                    </div>
-                    <p>Past performance is not a guide to future results.</p>
-                </div>
-                <p class="stock-pick__history-empty" data-history-empty>
-                    No previous picks yet. Once ideas are added, their performance will live here.
-                </p>
-                <div class="stock-pick__history-list" data-history-list></div>
-            </div>
         </section>
 
         <section class="markets__context" aria-labelledby="context-title">
@@ -182,21 +100,20 @@
         <span>Independent market research and macro commentary.</span>
     </footer>
 
-    <dialog class="pick-dialog" data-thesis-dialog aria-labelledby="pick-dialog-title">
+    <dialog class="pick-dialog" data-portfolio-dialog aria-labelledby="portfolio-dialog-title">
         <div class="pick-dialog__top">
-            <p class="markets__eyebrow">The thesis</p>
-            <button type="button" class="pick-dialog__close" data-thesis-close aria-label="Close reasoning dialog">&times;</button>
+            <p class="markets__eyebrow">Theo’s Portfolio Picks</p>
+            <button type="button" class="pick-dialog__close" data-portfolio-close aria-label="Close Portfolio Picks">&times;</button>
         </div>
-        <h2 id="pick-dialog-title" data-thesis-title>No pick selected</h2>
-        <p class="pick-dialog__meta" data-thesis-meta></p>
-        <p class="pick-dialog__body" data-thesis-body>
-            Choose a stock pick to see the reasoning behind it.
-        </p>
-        <p class="pick-dialog__note">A personal view, not a recommendation to buy or sell.</p>
+        <h2 id="portfolio-dialog-title">Coming soon</h2>
+        <div class="pick-dialog__body">
+            <p>Portfolio Picks will be a public record of my personal stock picks and portfolio.</p>
+            <p>The stocks and the portfolio are still being selected, so nothing has been published yet.</p>
+            <p>When picks are published, each will show the date it was made, the reference price at that time, the thesis behind it, the main risks, and how it has performed since, including the picks that go wrong. Future updates will appear here.</p>
+        </div>
+        <p class="pick-dialog__note">Personal research, not investment advice.</p>
     </dialog>
 
-    <script src="/markets/stock-picks-data.js"></script>
-    <script src="/markets/stock-picks.js"></script>
     <script src="/script.js"></script>
     <script type="module" src="/markets/js/app.js"></script>
 </body>

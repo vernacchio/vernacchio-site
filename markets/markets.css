@@ -32,7 +32,56 @@
 /* Intro: compact, so the figures sit near the top of the page. */
 
 .markets__intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    gap: 1.25rem 2.5rem;
+    align-items: start;
     padding: 0.5rem 0 1rem;
+}
+
+.markets__intro-main {
+    min-width: 0;
+}
+
+/* Theo's Portfolio Picks: a slim sidebar placeholder until M5 (ROADMAP.md W-08). */
+
+.portfolio-picks {
+    padding: 0.2rem 0 0.2rem 1.25rem;
+    border-left: 1px solid rgba(73, 71, 71, 0.25);
+}
+
+.portfolio-picks__title {
+    margin-top: 0.3rem;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #2f2d2d;
+}
+
+.portfolio-picks__copy {
+    margin-top: 0.35rem;
+    color: #5f5a54;
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+
+.portfolio-picks__open {
+    margin-top: 0.7rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #494747;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.portfolio-picks__open:hover,
+.portfolio-picks__open:focus-visible {
+    color: #1f5f9e;
 }
 
 .markets__eyebrow {
@@ -1078,7 +1127,10 @@ a.quote:hover {
     color: #4a4746;
     font-size: 1rem;
     line-height: 1.75;
-    white-space: pre-line;
+}
+
+.pick-dialog__body p + p {
+    margin-top: 0.8rem;
 }
 
 .pick-dialog__note {
@@ -1135,6 +1187,16 @@ a.quote:hover {
 }
 
 @media screen and (max-width: 800px) {
+    .markets__intro {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .portfolio-picks {
+        padding: 0.9rem 0 0;
+        border-left: 0;
+        border-top: 1px solid rgba(73, 71, 71, 0.2);
+    }
+
 
     .stock-pick__panel {
         grid-template-columns: 1fr;
