@@ -48,7 +48,10 @@
                     <h1 id="markets-title">Markets dashboard</h1>
                     <p class="markets__subtitle">A macro lens on rates, currencies, commodities and equities.</p>
                 </div>
-                <p class="markets__status"><span aria-hidden="true"></span> Data feed not connected</p>
+                <p class="markets__status" data-feed-status data-state="loading" role="status">
+                    <span class="markets__status-dot" aria-hidden="true"></span>
+                    <span data-feed-status-text>Connecting to data feed…</span>
+                </p>
             </div>
         </section>
 
@@ -58,54 +61,79 @@
                     <p class="markets__eyebrow">The big picture</p>
                     <h2 id="overview-title">Market overview</h2>
                 </div>
-                <p class="markets__as-of">Values will appear when a data source is connected.</p>
+                <p class="markets__as-of" data-overview-notice data-default-text="Not real-time. Each value shows its observation date and when it was retrieved.">Not real-time. Each value shows its observation date and when it was retrieved.</p>
             </div>
 
             <div class="markets__grid">
-                <article class="market-card">
+                <article class="market-card" data-indicator="us10y">
                     <div class="market-card__topline">
                         <p class="market-card__category">Rates</p>
                         <span class="market-card__symbol">US 10Y</span>
                     </div>
                     <h3>US Treasury yield</h3>
-                    <p class="market-card__value" aria-label="No data available">—<span>%</span></p>
+                    <p class="market-card__value" aria-label="No data available">—<span hidden>%</span></p>
+                    <p class="market-card__change" data-card-change hidden></p>
                     <p class="market-card__note">10-year benchmark</p>
+                    <dl class="market-card__meta" data-card-meta hidden>
+                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
+                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
+                    </dl>
                 </article>
-                <article class="market-card">
+                <article class="market-card" data-indicator="eurusd">
                     <div class="market-card__topline">
                         <p class="market-card__category">Currencies</p>
                         <span class="market-card__symbol">EUR/USD</span>
                     </div>
                     <h3>Euro / US dollar</h3>
                     <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__change" data-card-change hidden></p>
                     <p class="market-card__note">Major currency pair</p>
+                    <dl class="market-card__meta" data-card-meta hidden>
+                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
+                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
+                    </dl>
                 </article>
-                <article class="market-card">
+                <article class="market-card" data-indicator="dxy">
                     <div class="market-card__topline">
                         <p class="market-card__category">Currencies</p>
                         <span class="market-card__symbol">DXY</span>
                     </div>
                     <h3>US dollar index</h3>
                     <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__change" data-card-change hidden></p>
                     <p class="market-card__note">Broad dollar strength</p>
+                    <dl class="market-card__meta" data-card-meta hidden>
+                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
+                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
+                    </dl>
                 </article>
-                <article class="market-card">
+                <article class="market-card" data-indicator="gold">
                     <div class="market-card__topline">
                         <p class="market-card__category">Commodities</p>
                         <span class="market-card__symbol">GOLD</span>
                     </div>
                     <h3>Gold</h3>
                     <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__change" data-card-change hidden></p>
                     <p class="market-card__note">Spot price · USD</p>
+                    <dl class="market-card__meta" data-card-meta hidden>
+                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
+                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
+                    </dl>
                 </article>
-                <article class="market-card">
+                <article class="market-card" data-indicator="sp500">
                     <div class="market-card__topline">
                         <p class="market-card__category">Equities</p>
                         <span class="market-card__symbol">S&amp;P 500</span>
                     </div>
                     <h3>US large-cap equities</h3>
                     <p class="market-card__value" aria-label="No data available">—</p>
+                    <p class="market-card__change" data-card-change hidden></p>
                     <p class="market-card__note">Broad US equity benchmark</p>
+                    <dl class="market-card__meta" data-card-meta hidden>
+                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
+                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
+                    </dl>
                 </article>
             </div>
         </section>
@@ -207,8 +235,8 @@
                 <h2 id="context-title">From market data to context</h2>
             </div>
             <p>
-                Historical charts, yield curves and cross-asset comparisons will be added alongside a
-                connected data source. No values are displayed until they can be sourced reliably.
+                Historical charts, yield curves and cross-asset comparisons will follow as more data
+                sources are connected. No value is displayed unless it can be sourced reliably.
             </p>
         </section>
     </main>

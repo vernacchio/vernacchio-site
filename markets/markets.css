@@ -68,11 +68,25 @@
     font-size: 0.78rem;
 }
 
-.markets__status span {
+.markets__status-dot {
+    flex-shrink: 0;
     width: 0.5rem;
     height: 0.5rem;
     border-radius: 50%;
+    background: #b9b2a8;
+}
+
+.markets__status[data-state="ok"] .markets__status-dot {
+    background: #6f8a66;
+}
+
+.markets__status[data-state="degraded"] .markets__status-dot,
+.markets__status[data-state="partial"] .markets__status-dot {
     background: #ba8c54;
+}
+
+.markets__status[data-state="error"] .markets__status-dot {
+    background: #a65a45;
 }
 
 .markets__section {
@@ -155,10 +169,60 @@
     font-size: 1.2rem;
 }
 
+.market-card__change {
+    margin-top: 0.15rem;
+    color: #494747;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
 .market-card__note {
     margin-top: 0.4rem;
     color: #858078;
     font-size: 0.78rem;
+}
+
+.market-card__meta {
+    display: grid;
+    gap: 0.15rem;
+    margin-top: 0.75rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid rgba(73, 71, 71, 0.1);
+    color: #858078;
+    font-size: 0.72rem;
+}
+
+.market-card__meta div {
+    display: flex;
+    gap: 0.4rem;
+}
+
+.market-card__meta[hidden],
+.market-card__meta div[hidden],
+.market-card__change[hidden] {
+    display: none;
+}
+
+.market-card__meta dt {
+    min-width: 4.6rem;
+    color: #a09a91;
+}
+
+.market-card__meta dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.market-card[data-status="stale"] .market-card__value {
+    color: #8a847c;
+}
+
+.market-card[data-status="stale"] .market-card__note {
+    color: #9a6b33;
+}
+
+.market-card[data-status="error"] .market-card__note {
+    color: #a65a45;
 }
 
 .stock-pick {

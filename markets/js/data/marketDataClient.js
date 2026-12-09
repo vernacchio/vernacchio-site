@@ -1,79 +1,112 @@
-function missingResult(indicator) {
+import { isStale, parseObservation } from './freshness.js';
+
+// Normalised result statuses used by the UI:
+//   loading  - request in flight
+//   success  - valid, fresh observation
+//   stale    - valid observation older than the indicator's freshness rule
+//   missing  - no observation (reason: 'not-connected' or 'no-observations')
+//   error    - the provider or response failed for this indicator
+
+function baseResult(indicator, status) {
     return {
         id: indicator.id,
-        status: 'missing',
+        status: status,
         value: null,
         source: null,
-        asOf: null
+        asOf: null,
+        fetchedAt: null,
+        previousAsOf: null,
+        changeBasisPoints: null
     };
 }
 
-function normalizeIndicator(indicator, record, now) {
+function errorResult(indicator, record, message) {
+    return Object.assign(baseResult(indicator, 'error'), {
+        source: record && typeof record.source === 'string' ? record.source : null,
+        fetchedAt: record ? validTimestamp(record.fetchedAt) : null,
+        error: message
+    });
+}
+
+function validTimestamp(value) {
+    const parsed = parseObservation(value);
+    return parsed && !parsed.dateOnly ? value : null;
+}
+
+function validDate(value) {
+    return parseObservation(value) ? value : null;
+}
+
+function finiteOrNull(value) {
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+export function normalizeIndicator(indicator, record, now) {
     if (!record) {
-        return missingResult(indicator);
+        return Object.assign(baseResult(indicator, 'missing'), { reason: 'no-observations' });
     }
 
     if (record.status === 'error') {
-        return {
-            id: indicator.id,
-            status: 'error',
-            value: null,
-            source: record.source || null,
-            asOf: record.asOf || null,
-            error: typeof record.error === 'string' ? record.error : 'The provider could not return this indicator.'
-        };
+        return errorResult(
+            indicator,
+            record,
+            typeof record.error === 'string' ? record.error : 'The provider could not return this indicator.'
+        );
     }
 
-    if (record.status === 'missing' || record.value === null || record.value === undefined) {
-        return missingResult(indicator);
+    if (record.status === 'missing' || ((record.status === undefined) && (record.value === null || record.value === undefined))) {
+        const hasSource = typeof record.source === 'string' && record.source.trim() !== '';
+        return Object.assign(baseResult(indicator, 'missing'), {
+            source: hasSource ? record.source : null,
+            fetchedAt: validTimestamp(record.fetchedAt),
+            // The API returns source: null for indicators whose provider is not integrated yet.
+            reason: hasSource ? 'no-observations' : 'not-connected'
+        });
     }
 
-    if (record.status && record.status !== 'ok' && record.status !== 'success' && record.status !== 'stale') {
-        return {
-            id: indicator.id,
-            status: 'error',
-            value: null,
-            source: record.source || null,
-            asOf: record.asOf || null,
-            error: 'The provider returned an unsupported indicator status.'
-        };
+    if (record.status !== undefined && record.status !== 'ok' && record.status !== 'success' && record.status !== 'stale') {
+        return errorResult(indicator, record, 'The provider returned an unsupported indicator status.');
     }
 
-    const asOfTime = typeof record.asOf === 'string' ? Date.parse(record.asOf) : NaN;
-    if (!Number.isFinite(record.value) || !Number.isFinite(asOfTime) || typeof record.source !== 'string' || !record.source.trim()) {
-        return {
-            id: indicator.id,
-            status: 'error',
-            value: null,
-            source: record.source || null,
-            asOf: record.asOf || null,
-            error: 'The provider response is missing a valid value, source, or timestamp.'
-        };
+    const asOf = validDate(record.asOf);
+    if (!Number.isFinite(record.value) || !asOf || typeof record.source !== 'string' || !record.source.trim()) {
+        return errorResult(indicator, record, 'The provider response is missing a valid value, source, or observation date.');
     }
 
-    const isPastMaxAge = Number.isFinite(indicator.maxAgeMs)
-        && indicator.maxAgeMs > 0
-        && now - asOfTime > indicator.maxAgeMs;
+    const previousAsOf = validDate(record.previousAsOf);
+    const changeBasisPoints = previousAsOf ? finiteOrNull(record.changeBasisPoints) : null;
+    const stale = record.status === 'stale' || isStale(asOf, indicator.freshness, now);
 
     return {
         id: indicator.id,
-        status: record.status === 'stale' || isPastMaxAge ? 'stale' : 'success',
+        status: stale ? 'stale' : 'success',
         value: record.value,
         source: record.source,
-        asOf: record.asOf
+        asOf: asOf,
+        fetchedAt: validTimestamp(record.fetchedAt),
+        previousAsOf: changeBasisPoints === null ? null : previousAsOf,
+        changeBasisPoints: changeBasisPoints
     };
 }
 
 export function createLoadingResults(indicators) {
     return indicators.map(function (indicator) {
-        return {
-            id: indicator.id,
-            status: 'loading',
-            value: null,
-            source: null,
-            asOf: null
-        };
+        return baseResult(indicator, 'loading');
     });
+}
+
+export function createFailedResults(indicators, message) {
+    return indicators.map(function (indicator) {
+        return errorResult(indicator, null, message);
+    });
+}
+
+export class MarketDataRequestError extends Error {
+    constructor(message, httpStatus) {
+        super(message);
+        this.name = 'MarketDataRequestError';
+        this.httpStatus = httpStatus === undefined ? null : httpStatus;
+    }
 }
 
 export class MarketDataClient {
@@ -92,40 +125,63 @@ export class MarketDataClient {
         this.fetchImpl = request;
     }
 
-    async fetchIndicators(indicators, { signal } = {}) {
-        // Expected response: { indicators: [{ id, value, source, asOf, status?, error? }] }.
-        const url = new URL(this.endpoint, window.location.href);
+    // Resolves to one normalised result per requested indicator, in order.
+    // Rejects with MarketDataRequestError only when the response as a whole is
+    // unusable (network failure, no indicators array, malformed JSON).
+    // A provider error for some indicators (HTTP 502/503 with an indicators array)
+    // still resolves, so valid indicators are never hidden by a failing one.
+    async fetchIndicators(indicators, { signal, now = Date.now() } = {}) {
+        const base = globalThis.location && globalThis.location.href ? globalThis.location.href : undefined;
+        const url = new URL(this.endpoint, base);
         url.searchParams.set('ids', indicators.map(function (indicator) {
             return indicator.id;
         }).join(','));
 
-        const response = await this.fetchImpl(url.toString(), {
-            headers: { Accept: 'application/json' },
-            signal
-        });
-
-        if (!response.ok) {
-            throw new Error('Market data request failed with HTTP ' + response.status + '.');
+        let response;
+        try {
+            response = await this.fetchImpl(url.toString(), {
+                headers: { Accept: 'application/json' },
+                signal: signal
+            });
+        } catch (error) {
+            if (error && error.name === 'AbortError') throw error;
+            throw new MarketDataRequestError('The market data service could not be reached.');
         }
 
-        const payload = await response.json();
+        let payload = null;
+        try {
+            payload = await response.json();
+        } catch (error) {
+            payload = null;
+        }
+
         if (!payload || !Array.isArray(payload.indicators)) {
-            throw new TypeError('Market data response must contain an indicators array.');
+            throw new MarketDataRequestError(
+                response.ok
+                    ? 'The market data response did not contain an indicators array.'
+                    : 'The market data request failed with HTTP ' + response.status + '.',
+                response.status
+            );
         }
 
         const recordsById = new Map();
+        const duplicateIds = new Set();
         payload.indicators.forEach(function (record) {
             if (!record || typeof record.id !== 'string') {
-                throw new TypeError('Market data response contains an indicator without an ID.');
+                console.warn('Ignoring a market data record without an ID.');
+                return;
             }
             if (recordsById.has(record.id)) {
-                throw new TypeError('Market data response contains a duplicate indicator ID: ' + record.id);
+                duplicateIds.add(record.id);
+                return;
             }
             recordsById.set(record.id, record);
         });
 
-        const now = Date.now();
         return indicators.map(function (indicator) {
+            if (duplicateIds.has(indicator.id)) {
+                return errorResult(indicator, null, 'The market data response contained duplicate records for this indicator.');
+            }
             return normalizeIndicator(indicator, recordsById.get(indicator.id), now);
         });
     }

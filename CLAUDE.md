@@ -31,12 +31,16 @@ Important locations:
 - `articles/`: Research articles.
 - `markets/index.html`: Markets Dashboard page.
 - `markets/markets.css`: Markets Dashboard styling.
-- `markets/js/app.js`: Dashboard application orchestration.
-- `markets/js/indicators.js`: Indicator definitions.
-- `markets/js/data/marketDataClient.js`: Backend data client.
-- `markets/js/calculations/marketCalculations.js`: Financial calculations.
-- `markets/js/ui/renderOverview.js`: Dashboard rendering.
+- `markets/js/app.js`: Dashboard entry point (calls `startDashboard`).
+- `markets/js/dashboard.js`: Dashboard orchestration, endpoint resolution (including the localhost-only `?api=` override) and the loading, success and failure flow.
+- `markets/js/indicators.js`: Indicator display metadata: frequency, freshness rule and change display.
+- `markets/js/data/marketDataClient.js`: Backend data client and per-indicator normalisation (tolerates partial failure; DECISIONS.md D-015).
+- `markets/js/data/freshness.js`: Observation-date parsing and the staleness rule (D-014).
+- `markets/js/ui/format.js`: Formatting of values, observation dates (date-only: no invented time), retrieval times and basis points.
+- `markets/js/ui/renderOverview.js`: Card rendering and the data-feed status.
 - `markets/stock-picks.js` and `markets/stock-picks-data.js`: Stock-pick functionality.
+- `_config.yml`: GitHub Pages (Jekyll) exclusions. Any new development-only file must be listed here.
+- `package.json`, `vitest.config.js`, `test/`: development-only tests (Vitest + jsdom). Never published.
 
 Inspect the actual code before assuming these files or responsibilities have not changed.
 
@@ -110,6 +114,19 @@ Important:
 Coordinate with the backend repository before changing shared API contracts.
 
 ## 7. Testing and Validation
+
+Automated tests (development-only; run in this folder):
+
+- `npm.cmd test -- --run`: the full Vitest suite, once.
+- Rendering tests load the real `markets/index.html` into jsdom, so markup changes must keep the `data-indicator`, `data-card-*` and `data-feed-status` hooks working.
+- After changing package files, run `npm.cmd install`. `node_modules/` is git-ignored.
+
+Local browser testing:
+
+- Serve the site with Live Server (workspace settings serve `Website/` on port 5500) or `python -m http.server 5500 --directory Website`.
+- Run the API locally with `npm.cmd run dev` in `vernacchio-markets-api/` (port 8787).
+- Open `http://localhost:5500/markets/?api=http://localhost:8787/api/market-data`. The override only works on localhost, so the production meta tag never needs editing.
+- Headless checks: `msedge --headless=new --screenshot` works, but Windows enforces a minimum window width of about 500 px. For phone widths, render the page inside a 375 px iframe.
 
 After frontend changes:
 
