@@ -550,6 +550,21 @@ body {
     font-weight: 600;
 }
 
+.signup-modal__success[data-state="pending"] {
+    color: #494747;
+    font-weight: 400;
+}
+
+.signup-modal__success[data-state="error"] {
+    color: #8a2e1a;
+}
+
+.signup-modal__submit:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+}
+
 .card__link {
     display: inline-block;
     background: #494747;

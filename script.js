@@ -69,40 +69,61 @@ if (modal && openSignupButtons.length) {
     });
 
     if (signupForm) {
+        const submitButton = signupForm.querySelector('[type="submit"]');
+        const FAILURE = 'Sorry, your sign-up could not be completed. Please try again in a moment.';
+
+        function setMessage(text, state) {
+            if (!successText) return;
+            successText.textContent = text;
+            successText.dataset.state = state;
+        }
+
+        // The only sign-up handler (ROADMAP.md Part B, W-10). It posts to the Brevo form the
+        // same way Brevo's own embed does: multipart fields EMAIL, the empty honeypot
+        // email_address_check and locale, to the form URL with ?isAjax=1. Brevo allows
+        // the vernacchio.live origin, so its JSON reply ({ success, message }) is read and
+        // the visitor is told what actually happened.
         signupForm.addEventListener('submit', async function (event) {
             event.preventDefault();
             const emailInput = document.getElementById('signup-email');
-            if (!emailInput || !emailInput.value.trim()) {
+            const email = emailInput ? emailInput.value.trim() : '';
+            if (!email || (emailInput.checkValidity && !emailInput.checkValidity())) {
+                setMessage('Please enter a valid email address.', 'error');
                 return;
             }
 
             const endpoint = window.BREVO_SIGNUP_URL || signupForm.dataset.signupEndpoint || '';
-
             if (!endpoint) {
-                if (successText) {
-                    successText.textContent = 'Add your Brevo signup form URL to enable email capture.';
-                }
+                setMessage('Sign-up is temporarily unavailable. Please try again later.', 'error');
                 return;
             }
 
-            try {
-                const payload = new URLSearchParams({ email: emailInput.value.trim() }).toString();
-                await fetch(endpoint, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
-                    },
-                    body: payload
-                });
+            const payload = new FormData();
+            payload.append('EMAIL', email);
+            payload.append('email_address_check', '');
+            payload.append('locale', 'en');
 
-                if (successText) {
-                    successText.textContent = 'Thanks! Looking forward to sharing publication updates with you';
+            if (submitButton) submitButton.disabled = true;
+            setMessage('Signing you up…', 'pending');
+            try {
+                const url = endpoint + (endpoint.indexOf('?') === -1 ? '?' : '&') + 'isAjax=1';
+                const response = await fetch(url, { method: 'POST', body: payload });
+                let result = null;
+                try {
+                    result = await response.json();
+                } catch (error) {
+                    result = null;
                 }
-                signupForm.reset();
+                if (response.ok && result && result.success === true) {
+                    setMessage('Thank you for subscribing. Look out for the next publication in your inbox.', 'success');
+                    signupForm.reset();
+                } else {
+                    setMessage(FAILURE, 'error');
+                }
             } catch (error) {
-                if (successText) {
-                    successText.textContent = 'Your sign-up is ready to connect; add the Brevo form URL to activate it.';
-                }
+                setMessage(FAILURE, 'error');
+            } finally {
+                if (submitButton) submitButton.disabled = false;
             }
         });
     }
