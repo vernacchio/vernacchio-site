@@ -924,3 +924,155 @@ body {
     .home-quote__value { grid-area: value; }
     .home-quote .quote__change { grid-area: change; min-width: 0; }
 }
+
+/* Feedback page (/contact/, ROADMAP.md W-09) */
+
+.contact {
+    width: min(680px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 112px 0 64px;
+    color: #333330;
+}
+
+.contact__eyebrow {
+    color: #766b5d;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.contact__title {
+    margin-top: 0.35rem;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 2.2rem;
+    font-weight: 500;
+    color: #2f2d2d;
+}
+
+.contact__intro {
+    margin-top: 0.75rem;
+    line-height: 1.65;
+    color: #4a4746;
+}
+
+.contact__form {
+    margin-top: 1.75rem;
+    display: grid;
+    gap: 1.1rem;
+}
+
+.contact__field {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.contact__field label {
+    color: #494747;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.contact__optional {
+    color: #8a847c;
+    font-weight: 400;
+}
+
+.contact__field input,
+.contact__field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid rgba(73, 71, 71, 0.3);
+    border-radius: 6px;
+    background: #fffdf9;
+    color: #2f2d2d;
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.contact__field textarea {
+    resize: vertical;
+    min-height: 9rem;
+    line-height: 1.55;
+}
+
+.contact__field input:focus-visible,
+.contact__field textarea:focus-visible {
+    outline: 2px solid #1f5f9e;
+    outline-offset: 1px;
+}
+
+.contact__count {
+    color: #8a847c;
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.contact__turnstile {
+    min-height: 65px;
+}
+
+.contact__submit {
+    justify-self: start;
+    padding: 0.7rem 1.4rem;
+    border: 0;
+    border-radius: 6px;
+    background: #494747;
+    color: #f3dfc1;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.contact__submit:hover {
+    background: #5c5959;
+}
+
+.contact__submit:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.contact__status {
+    min-height: 1.4rem;
+    color: #494747;
+    font-size: 0.9rem;
+}
+
+.contact__status[data-state="success"] {
+    color: #1f5c3e;
+    font-weight: 600;
+}
+
+.contact__status[data-state="error"] {
+    color: #8a2e1a;
+}
+
+.contact__privacy {
+    margin-top: 2rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(73, 71, 71, 0.15);
+    color: #77716a;
+    font-size: 0.8rem;
+    line-height: 1.6;
+}
+
+/* Plain site footer (homepage and feedback page). */
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 1.5rem max(24px, calc((100% - 1180px) / 2));
+    background: #494747;
+    color: #e6ddce;
+    font-size: 0.8rem;
+}
+
+.site-footer a {
+    color: #f3dfc1;
+    font-weight: 700;
+    text-decoration: none;
+}

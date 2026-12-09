@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Send feedback or a question to Vernacch.io." />
+    <meta name="feedback-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/feedback" />
+    <!-- Cloudflare Turnstile site key (public). Until the production widget exists this is
+         Cloudflare's published always-passing TEST key, which the production Worker rejects:
+         replace it before this page is published (ROADMAP.md W-09). -->
+    <meta name="turnstile-site-key" content="1x00000000000000000000AA" />
+    <title>Feedback – Vernacch.io</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <script src="https://kit.fontawesome.com/fcc846d5ca.js" crossorigin="anonymous"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+</head>
+<body class="contact-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links">Markets</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="contact">
+        <p class="contact__eyebrow">Feedback</p>
+        <h1 class="contact__title">Get in touch</h1>
+        <p class="contact__intro">
+            Questions, corrections or ideas for the research and the markets pages are welcome.
+            If you spot a number that looks wrong, please say which page and which figure.
+        </p>
+
+        <form class="contact__form" data-feedback-form novalidate>
+            <div class="contact__field">
+                <label for="feedback-name">Name <span class="contact__optional">(optional)</span></label>
+                <input id="feedback-name" name="name" type="text" maxlength="100" autocomplete="name" />
+            </div>
+            <div class="contact__field">
+                <label for="feedback-email">Email <span class="contact__optional">(optional, only if you would like a reply)</span></label>
+                <input id="feedback-email" name="email" type="email" maxlength="254" autocomplete="email" />
+            </div>
+            <div class="contact__field">
+                <label for="feedback-message">Message</label>
+                <textarea id="feedback-message" name="message" rows="7" minlength="3" maxlength="4000" required aria-describedby="feedback-count"></textarea>
+                <p class="contact__count" id="feedback-count" data-feedback-count>0 / 4,000 characters</p>
+            </div>
+            <div class="contact__turnstile" data-turnstile></div>
+            <button type="submit" class="contact__submit" data-feedback-submit>Send message</button>
+            <p class="contact__status" data-feedback-status role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="contact__privacy">
+            Your message is emailed to Theo and is not stored on this site. Your email address is used
+            only to reply. The spam check is provided by Cloudflare Turnstile.
+        </p>
+    </main>
+
+    <footer class="site-footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+        <a href="/contact/" aria-current="page">Feedback</a>
+    </footer>
+
+    <script src="/script.js"></script>
+    <script type="module" src="/contact/app.js"></script>
+</body>
+</html>
