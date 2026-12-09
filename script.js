@@ -57,6 +57,11 @@ if (modal && openSignupButtons.length) {
         button.addEventListener('click', closeSignupModal);
     });
 
+    // Links from other pages (for example the article navigation) open the modal via /#signup.
+    if (window.location.hash === '#signup') {
+        openSignupModal();
+    }
+
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && modal.classList.contains('is-open')) {
             closeSignupModal();
