@@ -101,6 +101,46 @@ function placeTooltip(tooltip, x, y, width) {
     tooltip.style.top = Math.max(0, y - 12) + 'px';
 }
 
+// Date-axis ticks. Spans over ~3 years are labelled by year alone, so their
+// ticks sit on 1 January (an evenly spaced tick in March labelled "2023"
+// would misplace the year and could skip one). Shorter spans keep evenly
+// spaced ticks, whose day-month or month-year labels are exact.
+export function timeAxisTicks(start, end, tickCount) {
+    const spanDays = (end - start) / DAY_MS;
+    if (spanDays > 1100) {
+        const first = new Date(start).getUTCFullYear() + 1;
+        const last = new Date(end).getUTCFullYear();
+        const years = last - first + 1;
+        const step = [1, 2, 5, 10, 20, 25, 50].find(function (candidate) {
+            return Math.ceil(years / candidate) <= tickCount;
+        }) || 50;
+        const ticks = [];
+        for (let year = Math.ceil(first / step) * step; year <= last; year += step) {
+            ticks.push(Date.UTC(year, 0, 1));
+        }
+        if (ticks.length) return ticks;
+    }
+    const ticks = [];
+    for (let index = 0; index < tickCount; index += 1) {
+        ticks.push(start + ((end - start) * index) / (tickCount - 1));
+    }
+    return ticks;
+}
+
+function drawTimeAxis(svg, start, end, x, size, margin) {
+    const spanDays = (end - start) / DAY_MS;
+    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
+    timeAxisTicks(start, end, size.width < 520 ? 3 : 5).forEach(function (time) {
+        const position = x(time);
+        const anchor = position - margin.left < 24 ? 'start'
+            : size.width - margin.right - position < 24 ? 'end' : 'middle';
+        const label = svgElement('text', { x: position, y: size.height - 8, 'text-anchor': anchor });
+        label.textContent = formatAxisDate(time, spanDays);
+        xAxis.appendChild(label);
+    });
+    svg.appendChild(xAxis);
+}
+
 function drawYAxis(svg, ticks, y, meta, margin, width) {
     const decimals = stepDecimals(ticks);
     const group = svgElement('g', { class: 'chart__axis chart__axis--y' });
@@ -181,20 +221,7 @@ export function renderTimeSeriesChart(container, series) {
         }));
     }
 
-    const spanDays = (last.x - first.x) / DAY_MS;
-    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
-    const tickCount = size.width < 520 ? 3 : 5;
-    for (let index = 0; index < tickCount; index += 1) {
-        const time = first.x + ((last.x - first.x) * index) / (tickCount - 1);
-        const label = svgElement('text', {
-            x: x(time),
-            y: size.height - 8,
-            'text-anchor': index === 0 ? 'start' : index === tickCount - 1 ? 'end' : 'middle'
-        });
-        label.textContent = formatAxisDate(time, spanDays);
-        xAxis.appendChild(label);
-    }
-    svg.appendChild(xAxis);
+    drawTimeAxis(svg, first.x, last.x, x, size, margin);
 
     svg.appendChild(svgElement('path', {
         d: pathFor(points, x, y),
@@ -294,7 +321,6 @@ export function renderMultiSeriesChart(container, { keys, lines, meta, summary }
     const ticks = niceTicks(Math.min.apply(null, values), Math.max.apply(null, values), 5);
     const x = scale(times[0], times[times.length - 1], margin.left, size.width - margin.right);
     const y = scale(ticks[0], ticks[ticks.length - 1], size.height - margin.bottom, margin.top);
-    const spanDays = (times[times.length - 1] - times[0]) / DAY_MS;
 
     const svg = svgElement('svg', {
         class: 'chart__svg',
@@ -307,19 +333,7 @@ export function renderMultiSeriesChart(container, { keys, lines, meta, summary }
     svg.setAttribute('aria-label', (summary || 'Comparison chart') + '. Use the left and right arrow keys to read individual periods.');
     drawYAxis(svg, ticks, y, meta, margin, size.width);
 
-    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
-    const tickCount = size.width < 520 ? 3 : 5;
-    for (let index = 0; index < tickCount; index += 1) {
-        const time = times[0] + ((times[times.length - 1] - times[0]) * index) / (tickCount - 1);
-        const label = svgElement('text', {
-            x: x(time),
-            y: size.height - 8,
-            'text-anchor': index === 0 ? 'start' : index === tickCount - 1 ? 'end' : 'middle'
-        });
-        label.textContent = formatAxisDate(time, spanDays);
-        xAxis.appendChild(label);
-    }
-    svg.appendChild(xAxis);
+    drawTimeAxis(svg, times[0], times[times.length - 1], x, size, margin);
 
     lines.forEach(function (line, lineIndex) {
         const points = [];
@@ -500,12 +514,17 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
             stroke: SEGMENT_COLORS[segment.slope]
         }));
     });
+    // On narrow charts the short tenors crowd together: a label too close
+    // to the previous one above the line moves below its point instead.
+    let previousAboveX = -Infinity;
     latestPoints.forEach(function (point) {
         svg.appendChild(svgElement('circle', {
             cx: x(point.x), cy: y(point.y), r: 4, class: 'chart__marker', fill: '#2f2d2d'
         }));
+        const below = x(point.x) - previousAboveX < 42;
+        if (!below) previousAboveX = x(point.x);
         const label = svgElement('text', {
-            x: x(point.x), y: y(point.y) - 10, 'text-anchor': 'middle', class: 'chart__value-label'
+            x: x(point.x), y: y(point.y) + (below ? 18 : -10), 'text-anchor': 'middle', class: 'chart__value-label'
         });
         label.textContent = formatValue(meta, point.y);
         svg.appendChild(label);

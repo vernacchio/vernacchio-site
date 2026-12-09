@@ -124,3 +124,28 @@ describe('yield curve panel', () => {
         expect(legendRows(rates)).toEqual(['Latest 4 Dec 2026 2s10s +45 bp · 5s30s +62 bp']);
     });
 });
+
+describe('date axis ticks', () => {
+    it('labels long spans on 1 January of each year, without skipping a year', async () => {
+        const { timeAxisTicks } = await import('../markets/js/ui/charts.js');
+        const ticks = timeAxisTicks(Date.UTC(2021, 11, 10), Date.UTC(2026, 11, 4), 5);
+        expect(ticks.map((t) => new Date(t).toISOString().slice(0, 10)))
+            .toEqual(['2022-01-01', '2023-01-01', '2024-01-01', '2025-01-01', '2026-01-01']);
+    });
+
+    it('steps by whole years when there are too many to label', async () => {
+        const { timeAxisTicks } = await import('../markets/js/ui/charts.js');
+        const ticks = timeAxisTicks(Date.UTC(2016, 11, 9), Date.UTC(2026, 11, 8), 3);
+        expect(ticks.map((t) => new Date(t).getUTCFullYear())).toEqual([2020, 2025]);
+    });
+
+    it('keeps evenly spaced ticks for spans under three years', async () => {
+        const { timeAxisTicks } = await import('../markets/js/ui/charts.js');
+        const start = Date.UTC(2025, 11, 8);
+        const end = Date.UTC(2026, 11, 7);
+        const ticks = timeAxisTicks(start, end, 5);
+        expect(ticks).toHaveLength(5);
+        expect(ticks[0]).toBe(start);
+        expect(ticks[4]).toBe(end);
+    });
+});
