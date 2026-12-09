@@ -253,6 +253,17 @@ describe('asset-class tabs and detail panels', () => {
         expect(text(widgets)).toMatch(/never used in any figure or calculation/);
     });
 
+    it('shows display-only widgets for the S&P 500, Nasdaq 100, Dow and Russell 2000 (W-01 to W-04)', async () => {
+        await startDashboard(document, productionPage('#equities'), { fetchImpl: apiFetch(), now: () => MONDAY });
+        const captions = [...panel('equities').querySelectorAll('.detail-widget figcaption')].map(text);
+        expect(captions).toEqual([
+            'S&P 500 (index CFD) · indicative, via FOREX.com',
+            'Nasdaq 100 (index CFD) · indicative, via FOREX.com',
+            'Dow Jones Industrial Average (index CFD) · indicative, via FOREX.com',
+            'Russell 2000 (US small cap 2000 CFD) · indicative, via FOREX.com'
+        ]);
+    });
+
     it('reports history that cannot be loaded without breaking the panel', async () => {
         const fetchImpl = vi.fn(async (url) => (new URL(url).pathname.endsWith('/series')
             ? jsonResponse({ error: 'The data provider returned an error.' }, 502)

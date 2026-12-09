@@ -91,14 +91,16 @@ export const ASSET_CLASSES = Object.freeze([
         id: 'equities',
         label: 'Equities',
         title: 'Equities',
-        intro: 'No free equity index data licensed for public display has been integrated yet. The charts below are indicative third-party displays.',
+        intro: 'No free equity index data licensed for public display has been found: the index owners restrict reproduction of their index values. The charts below are indicative third-party displays of index CFDs, not the official index levels.',
         indicators: ['sp500'],
         snapshot: ['sp500'],
         defaultChart: null,
         curve: null,
         widgets: Object.freeze([
             Object.freeze({ symbol: 'FOREXCOM:SPXUSD', title: 'S&P 500 (index CFD)', provider: 'FOREX.com' }),
-            Object.freeze({ symbol: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100 (index CFD)', provider: 'FOREX.com' })
+            Object.freeze({ symbol: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100 (index CFD)', provider: 'FOREX.com' }),
+            Object.freeze({ symbol: 'FOREXCOM:US30', title: 'Dow Jones Industrial Average (index CFD)', provider: 'FOREX.com' }),
+            Object.freeze({ symbol: 'FOREXCOM:US2000', title: 'Russell 2000 (US small cap 2000 CFD)', provider: 'FOREX.com' })
         ])
     })
 ]);
