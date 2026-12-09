@@ -157,6 +157,7 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
             summary: h('span', { className: 'detail-chart__summary' }),
             chart: h('div', { className: 'chart', dataset: { chart: '' } }),
             note: h('p', { className: 'chart__note' }),
+            analyse: h('a', { className: 'detail-chart__analyse', href: '/markets/analysis/?s=' + selectedId, text: 'Compare this series on the Analysis page →' }),
             rangeButtons: rangeButtons
         };
         body.appendChild(h('figure', { className: 'detail-chart' }, [
@@ -165,7 +166,8 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
                 h('div', { className: 'range', role: 'group', 'aria-label': 'Chart range' }, rangeButtons)
             ]),
             chartElements.chart,
-            chartElements.note
+            chartElements.note,
+            chartElements.analyse
         ]));
         observeWidth(chartElements.chart, function () {
             if (chartData && !panel.hidden) renderTimeSeriesChart(chartElements.chart, chartData);
@@ -360,6 +362,7 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     function selectIndicator(id) {
         if (!getIndicator(id) || !getIndicator(id).connected || assetClass.indicators.indexOf(id) < 0) return;
         selectedId = id;
+        if (chartElements) chartElements.analyse.setAttribute('href', '/markets/analysis/?s=' + id);
         rows.forEach(function (row, rowId) {
             row.dataset.selected = String(rowId === id);
             const button = row.querySelector('button');

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Compare market series side by side: Treasury yields, spreads, FX, the dollar and oil, aligned on common dates, as levels or changes." />
+    <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
+    <title>Analysis – Vernacch.io Markets</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <script src="https://kit.fontawesome.com/fcc846d5ca.js" crossorigin="anonymous"></script>
+</head>
+<body class="markets-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links active" aria-current="page">Markets</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="markets analysis">
+        <section class="analysis__intro" aria-labelledby="analysis-title">
+            <p class="markets__eyebrow"><a href="/markets/">Markets</a> · Analysis</p>
+            <h1 id="analysis-title">Compare markets</h1>
+            <p class="analysis__lead">
+                Put up to four series side by side on common dates, as levels or as changes. Every figure is an
+                end-of-day observation from FRED; nothing is filled in or smoothed. Correlation and regression come next.
+            </p>
+        </section>
+
+        <p class="analysis__notice" data-analysis-notice role="status" hidden></p>
+
+        <form class="analysis__controls" data-analysis-controls aria-label="Analysis settings" onsubmit="return false"></form>
+
+        <section class="analysis__output" data-analysis-output aria-live="polite" aria-label="Comparison"></section>
+
+        <section class="analysis__learn" aria-labelledby="learn-title">
+            <h2 id="learn-title">How to read this</h2>
+
+            <details class="analysis__explainer">
+                <summary>Frequency and alignment: why weekly is the default</summary>
+                <p><strong>The question.</strong> When two markets are compared, are we looking at the same moment in time?</p>
+                <p><strong>Who uses it.</strong> Every desk. Rates, FX and cross-asset strategists align data before any comparison, because a mismatch of a few hours can look like a relationship, or hide one.</p>
+                <p><strong>The idea.</strong> Each source records its value at a different time. Treasury yields here are end-of-day values (Federal Reserve H.15). FX rates are noon buying rates in New York (H.10). Oil is an EIA spot price. So a “daily” comparison mixes moments several hours apart.</p>
+                <p><strong>The calculation.</strong> Each series is cut into periods: days, Monday-to-Sunday weeks (labelled by their Friday) or calendar months. The last observation in each period is kept, and only periods in which every series has an observation are compared. Nothing is interpolated. The sample line above says how many periods were dropped.</p>
+                <p><strong>Reading it.</strong> Weekly data blurs the timing mismatch and one-day gaps (holidays differ between markets), at the cost of fewer observations. Monthly data blurs more and leaves fewer still.</p>
+                <p><strong>Limits.</strong> Lower frequency does not remove the mismatch; it makes it a smaller share of each move. A relationship can look different at daily, weekly and monthly frequency, and it is worth checking all three.</p>
+                <p><strong>Going further.</strong> Professional work uses synchronised closing snapshots (for example, all markets at the London 4pm fix) and tick data. These are not available here from free, licensed sources.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Levels, changes and returns</summary>
+                <p><strong>The question.</strong> Should two series be compared by where they are, or by how they move?</p>
+                <p><strong>Who uses it.</strong> All of them. Rates desks think in basis-point changes; FX and equity desks in percentage returns.</p>
+                <p><strong>The idea.</strong> Many market levels trend or wander for years. Two unrelated wandering series can look closely linked simply because both drifted the same way over the sample. Changes (how much a series moved from one period to the next) are much less prone to that illusion. That is why later statistics on this page will default to changes.</p>
+                <p><strong>The calculation.</strong> Yields and spreads: change in basis points, Δ = (y<sub>t</sub> − y<sub>t−1</sub>) × 100 for a yield in per cent, so 4.10% → 4.15% is +5 bp. Prices: percentage return, r = 100 × (p<sub>t</sub> / p<sub>t−1</sub> − 1). The downloadable data also allows log returns, 100 × ln(p<sub>t</sub> / p<sub>t−1</sub>), which add up across periods.</p>
+                <p><strong>Reading it.</strong> A yield that falls from 5.00% to 4.00% has moved −100 bp, not −20%. A per cent and a percentage point are different things.</p>
+                <p><strong>Limits.</strong> Changes discard the information in levels. Some relationships, such as long-run equilibria, live in levels and need dedicated methods (cointegration), which come later.</p>
+                <p><strong>Going further.</strong> Desks scale changes by volatility, or measure rates moves in DV01 terms, so that markets of different riskiness can be compared.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Rebasing to 100, and why yields are never rebased</summary>
+                <p><strong>The question.</strong> How can prices on different scales, such as EUR/USD near 1.08 and oil near $80, share one chart?</p>
+                <p><strong>The idea and the calculation.</strong> Each price is divided by its first value in the sample and multiplied by 100, so every line starts at 100. A line at 110 has risen 10% since the start.</p>
+                <p><strong>Limits.</strong> The picture depends on the start date: a different starting point gives a different picture. Yields and spreads are not rebased, because a percentage change in a yield (4% to 5% is “+25%”) has no useful meaning, and a spread can be zero or negative. They appear in their own units, one chart each, rather than on a second y-axis, which would let the scale choice manufacture a visual relationship.</p>
+            </details>
+
+            <p class="analysis__caution">
+                A chart of two lines moving together shows co-movement in this sample, not that one causes the other.
+                Relationships between markets change over time, and a pattern in the past is not a forecast.
+            </p>
+        </section>
+    </main>
+
+    <footer class="markets__footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+    </footer>
+
+    <script src="/script.js"></script>
+    <script type="module" src="/markets/js/analysis/app.js"></script>
+</body>
+</html>
