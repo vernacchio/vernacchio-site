@@ -4,6 +4,16 @@
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 const MAX_MESSAGE = 4000;
 
+// Cloudflare's published always-pass test key. The real widget only accepts
+// its registered hostnames, so localhost pairs this key with the test secret
+// in the local Worker's .dev.vars.
+export const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
+
+export function resolveSiteKey(root, location) {
+    if (location && LOCAL_HOSTS.has(location.hostname)) return TURNSTILE_TEST_SITE_KEY;
+    return (root.querySelector('meta[name="turnstile-site-key"]') || {}).content || '';
+}
+
 // The configured endpoint, or on localhost only, a ?api= override pointing at a local Worker.
 export function resolveFeedbackEndpoint(root, location) {
     const meta = root.querySelector('meta[name="feedback-endpoint"]');
@@ -27,7 +37,7 @@ export function startFeedbackForm(root = document, location = globalThis.locatio
     const email = form.elements.email;
     const endpoint = resolveFeedbackEndpoint(root, location);
     const request = fetchImpl || globalThis.fetch.bind(globalThis);
-    const siteKey = (root.querySelector('meta[name="turnstile-site-key"]') || {}).content || '';
+    const siteKey = resolveSiteKey(root, location);
     let widgetId = null;
 
     function getTurnstile() {

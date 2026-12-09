@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveFeedbackEndpoint, startFeedbackForm } from '../contact/contact.js';
+import { resolveFeedbackEndpoint, resolveSiteKey, startFeedbackForm, TURNSTILE_TEST_SITE_KEY } from '../contact/contact.js';
 import { jsonResponse, readProjectFile } from './fixtures.js';
 
 // Feedback page (ROADMAP.md Part B, W-09). Turnstile and the Worker are faked.
@@ -42,9 +42,15 @@ describe('feedback endpoint', () => {
 describe('feedback form', () => {
     beforeEach(() => vi.restoreAllMocks());
 
-    it('renders the Turnstile widget with the page site key', () => {
+    it('renders the Turnstile widget with the production site key', () => {
         const page = load(vi.fn());
-        expect(page.turnstile.render).toHaveBeenCalledWith(document.querySelector('[data-turnstile]'), expect.objectContaining({ sitekey: '1x00000000000000000000AA' }));
+        expect(page.turnstile.render).toHaveBeenCalledWith(document.querySelector('[data-turnstile]'), expect.objectContaining({ sitekey: '0x4AAAAAAGoAQv_EDe-xwng3' }));
+    });
+
+    it('uses the Turnstile test key only on localhost', () => {
+        load(vi.fn());
+        expect(resolveSiteKey(document, { hostname: 'localhost' })).toBe(TURNSTILE_TEST_SITE_KEY);
+        expect(resolveSiteKey(document, { hostname: 'vernacchio.live' })).toBe('0x4AAAAAAGoAQv_EDe-xwng3');
     });
 
     it('posts the message as JSON with the Turnstile token and confirms only on success', async () => {
