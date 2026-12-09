@@ -1,152 +1,176 @@
-import { INDICATORS } from '../indicators.js';
+import { ASSET_CLASSES, getIndicator } from '../indicators.js';
+import { h, clear } from './dom.js';
 import {
-    formatBasisPoints,
-    formatFrequency,
+    describeMove,
+    DIRECTION_MARKS,
     formatObservationDate,
-    formatRetrievedAt,
     formatValue
 } from './format.js';
 
 const HAS_VALUE = new Set(['success', 'stale']);
 
-function findCard(root, indicator) {
-    const byId = root.querySelector('.market-card[data-indicator="' + indicator.id + '"]');
-    if (byId) return byId;
-    return Array.from(root.querySelectorAll('.market-card')).find(function (candidate) {
-        const symbol = candidate.querySelector('.market-card__symbol');
-        return symbol && symbol.textContent.trim() === indicator.symbol;
-    }) || null;
-}
-
-// Replaces the value's leading text node while keeping unit elements such as <span>%</span>.
-function setValueText(element, text) {
-    const textNode = Array.from(element.childNodes).find(function (node) {
-        return node.nodeType === 3;
-    });
-    if (textNode) {
-        textNode.nodeValue = text;
-    } else {
-        element.insertBefore(element.ownerDocument.createTextNode(text), element.firstChild);
-    }
-}
-
-function setOptionalText(element, text) {
-    if (!element) return;
-    element.textContent = text;
-    element.hidden = !text;
-}
-
 function joinParts(parts) {
     return parts.filter(Boolean).join(' · ');
 }
 
-export function describeNote(result, indicator) {
+export function hasValue(result) {
+    return Boolean(result) && HAS_VALUE.has(result.status);
+}
+
+// Short state text shown where a value or change would be.
+export function describeState(result) {
     switch (result.status) {
         case 'loading':
-            return 'Loading market data…';
-        case 'success':
-            return joinParts([result.source, formatFrequency(indicator.frequency)]);
+            return 'Loading…';
         case 'stale':
-            return joinParts(['Stale', result.source, 'no newer observation available']);
+            return 'Stale';
         case 'missing':
-            return result.reason === 'not-connected'
-                ? 'Data source not yet connected'
-                : joinParts(['No observations available', result.source]);
+            return result.reason === 'not-connected' ? 'Not connected' : 'No data';
+        case 'error':
+            return 'Unavailable';
         default:
-            return 'Data temporarily unavailable';
+            return '';
     }
 }
 
-export function describeChange(result, indicator) {
-    if (!HAS_VALUE.has(result.status) || !indicator.change) return '';
-    if (indicator.change.display === 'basis-points' && result.changeBasisPoints !== null && result.previousAsOf) {
-        return formatBasisPoints(result.changeBasisPoints) + ' vs ' + formatObservationDate(result.previousAsOf);
-    }
-    return '';
+// The move since the previous observation, or null.
+export function moveFor(result) {
+    if (!hasValue(result)) return null;
+    return describeMove(result.meta, result);
 }
 
-function valueLabel(indicator, result) {
-    if (!HAS_VALUE.has(result.status)) {
-        return indicator.name + ': ' + describeNote(result, indicator);
+// Full sentence for screen readers and the native tooltip.
+export function describeQuote(result) {
+    const meta = result.meta;
+    if (!hasValue(result)) {
+        const reason = result.status === 'missing' && result.reason === 'not-connected'
+            ? 'no free data source is connected yet'
+            : describeState(result).toLowerCase();
+        return meta.name + ': ' + reason + '.';
     }
-    const unit = indicator.unit === 'percent' ? '%' : '';
-    return indicator.name + ': ' + formatValue(indicator, result.value) + unit
-        + (result.status === 'stale' ? ' (stale)' : '');
+    const move = moveFor(result);
+    return joinParts([
+        meta.name + ' ' + formatValue(meta, result.value),
+        move ? move.spoken + ' since ' + formatObservationDate(result.previousAsOf) : '',
+        'observed ' + formatObservationDate(result.asOf),
+        result.status === 'stale' ? 'stale: no newer observation available' : ''
+    ]) + '.';
 }
 
-export function renderOverview(results, indicators = INDICATORS, root = document) {
-    const resultsById = new Map(results.map(function (result) {
-        return [result.id, result];
-    }));
+// Fills a quote element: [data-quote-value], [data-quote-change], optional [data-quote-date].
+export function renderQuote(element, result) {
+    const valueElement = element.querySelector('[data-quote-value]');
+    const changeElement = element.querySelector('[data-quote-change]');
+    const dateElement = element.querySelector('[data-quote-date]');
+    const showValue = hasValue(result);
+    const move = moveFor(result);
 
-    indicators.forEach(function (indicator) {
-        const card = findCard(root, indicator);
-        if (!card) {
-            console.warn('No market overview card found for indicator "' + indicator.id + '".');
-            return;
+    if (valueElement) valueElement.textContent = showValue ? formatValue(result.meta, result.value) : '—';
+
+    if (changeElement) {
+        clear(changeElement);
+        if (move) {
+            changeElement.dataset.direction = move.direction;
+            changeElement.appendChild(h('span', { className: 'quote__mark', 'aria-hidden': 'true', text: DIRECTION_MARKS[move.direction] }));
+            changeElement.appendChild(document.createTextNode(move.text));
+        } else {
+            changeElement.dataset.direction = 'none';
+            changeElement.textContent = showValue ? 'No prior value' : describeState(result);
         }
+    }
 
-        const valueElement = card.querySelector('.market-card__value');
-        const noteElement = card.querySelector('.market-card__note');
-        if (!valueElement || !noteElement) {
-            console.warn('Market overview card "' + indicator.id + '" is missing its value or note element.');
-            return;
-        }
+    if (dateElement) {
+        dateElement.textContent = showValue
+            ? joinParts([formatObservationDate(result.asOf), result.status === 'stale' ? 'stale' : ''])
+            : '';
+    }
 
-        const result = resultsById.get(indicator.id)
-            || { id: indicator.id, status: 'missing', reason: 'no-observations', value: null, source: null };
-        const hasValue = HAS_VALUE.has(result.status);
+    const description = describeQuote(result);
+    element.setAttribute('title', description);
+    if (element.matches('a, button')) element.setAttribute('aria-label', description);
+    element.dataset.status = result.status;
+}
 
-        setValueText(valueElement, hasValue ? formatValue(indicator, result.value) : '—');
-        // Unit marks (for example the "%" span) only make sense next to a number.
-        Array.from(valueElement.children).forEach(function (unit) {
-            unit.hidden = !hasValue;
-        });
-        valueElement.setAttribute('aria-label', valueLabel(indicator, result));
-        noteElement.textContent = describeNote(result, indicator);
-        setOptionalText(card.querySelector('[data-card-change]'), describeChange(result, indicator));
+function quoteLink(assetClass, id) {
+    const indicator = getIndicator(id);
+    return h('li', null, [
+        h('a', {
+            className: 'quote',
+            href: '#' + assetClass.id + (indicator.connected ? '/' + id : ''),
+            dataset: { indicator: id, status: 'loading' }
+        }, [
+            h('span', { className: 'quote__name', text: indicator.shortName }),
+            h('span', { className: 'quote__value', dataset: { quoteValue: '' }, text: '—' }),
+            h('span', { className: 'quote__change', dataset: { quoteChange: '', direction: 'none' }, text: 'Loading…' })
+        ])
+    ]);
+}
 
-        const meta = card.querySelector('[data-card-meta]');
-        if (meta) {
-            const observed = hasValue ? formatObservationDate(result.asOf) : '';
-            const retrieved = hasValue ? formatRetrievedAt(result.fetchedAt) : '';
-            const observedElement = meta.querySelector('[data-card-observed]');
-            const retrievedElement = meta.querySelector('[data-card-retrieved]');
-            if (observedElement) {
-                observedElement.textContent = observed;
-                observedElement.parentElement.hidden = !observed;
-            }
-            if (retrievedElement) {
-                retrievedElement.textContent = retrieved;
-                retrievedElement.parentElement.hidden = !retrieved;
-            }
-            meta.hidden = !observed && !retrieved;
-        }
+// Builds the overview: one compact group of quotes per asset class.
+export function buildOverview(container, classes = ASSET_CLASSES) {
+    clear(container);
+    classes.forEach(function (assetClass) {
+        const headingId = 'snapshot-' + assetClass.id;
+        container.appendChild(h('section', { className: 'snapshot', 'aria-labelledby': headingId, dataset: { assetClass: assetClass.id } }, [
+            h('div', { className: 'snapshot__head' }, [
+                h('h2', { className: 'snapshot__title', id: headingId, text: assetClass.label }),
+                h('a', { className: 'snapshot__more', href: '#' + assetClass.id }, [
+                    'Details',
+                    h('span', { className: 'visually-hidden', text: ' on ' + assetClass.title }),
+                    h('span', { 'aria-hidden': 'true', text: ' →' })
+                ])
+            ]),
+            h('ul', { className: 'snapshot__list' }, assetClass.snapshot.map(function (id) {
+                return quoteLink(assetClass, id);
+            })),
+            h('p', { className: 'snapshot__asof', dataset: { snapshotAsof: '' } })
+        ]));
+    });
+}
 
-        card.dataset.status = result.status;
+// "Observed 7 Dec 2026" or "Observed 1 Dec – 7 Dec 2026" across a group's results.
+export function describeObservedRange(results) {
+    const dates = results.filter(hasValue).map(function (result) { return result.asOf; }).sort();
+    if (!dates.length) return '';
+    const first = formatObservationDate(dates[0]);
+    const last = formatObservationDate(dates[dates.length - 1]);
+    return 'Observed ' + (first === last ? last : first + ' – ' + last);
+}
+
+export function renderOverview(resultsById, root = document) {
+    root.querySelectorAll('.quote[data-indicator]').forEach(function (element) {
+        const result = resultsById.get(element.dataset.indicator);
+        if (result) renderQuote(element, result);
+    });
+    root.querySelectorAll('.snapshot').forEach(function (group) {
+        const asOf = group.querySelector('[data-snapshot-asof]');
+        if (!asOf) return;
+        const results = Array.from(group.querySelectorAll('.quote[data-indicator]')).map(function (element) {
+            return resultsById.get(element.dataset.indicator);
+        }).filter(Boolean);
+        asOf.textContent = describeObservedRange(results);
     });
 }
 
 // Summarises the overall data-feed state for the status indicator.
+// Indicators with no connected source are not counted as failures.
 // requestFailed: the whole request failed (no usable response).
 export function summarizeFeed(results, { requestFailed = false } = {}) {
-    const total = results.length;
     const count = function (status) {
         return results.filter(function (result) { return result.status === status; }).length;
     };
-    const loading = count('loading');
+    const notConnected = results.filter(function (result) {
+        return result.status === 'missing' && result.reason === 'not-connected';
+    }).length;
+    const total = results.length - notConnected;
     const stale = count('stale');
     const available = count('success') + stale;
-    const unavailable = count('error');
+    const unavailable = total - available;
 
-    if (loading > 0) {
-        return { state: 'loading', text: 'Connecting to data feed…' };
-    }
-    if (requestFailed) {
-        return { state: 'error', text: 'Data feed unavailable' };
-    }
+    if (count('loading') > 0) return { state: 'loading', text: 'Connecting to data feed…' };
+    if (requestFailed) return { state: 'error', text: 'Data feed unavailable' };
     if (available === 0) {
-        return unavailable > 0
+        return total > 0
             ? { state: 'error', text: 'Data feed connected · no data available' }
             : { state: 'partial', text: 'Data feed connected · no indicators available yet' };
     }
@@ -156,7 +180,7 @@ export function summarizeFeed(results, { requestFailed = false } = {}) {
     if (unavailable > 0) details.push(unavailable + ' unavailable');
     return {
         state: stale > 0 || unavailable > 0 ? 'degraded' : 'ok',
-        text: joinParts(['Data feed connected', available + ' of ' + total + ' indicators'].concat(details))
+        text: joinParts(['Data feed connected', available + ' of ' + total + ' series'].concat(details))
     };
 }
 

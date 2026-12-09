@@ -32,12 +32,17 @@ Important locations:
 - `markets/index.html`: Markets Dashboard page.
 - `markets/markets.css`: Markets Dashboard styling.
 - `markets/js/app.js`: Dashboard entry point (calls `startDashboard`).
-- `markets/js/dashboard.js`: Dashboard orchestration, endpoint resolution (including the localhost-only `?api=` override) and the loading, success and failure flow.
-- `markets/js/indicators.js`: Indicator display metadata: frequency, freshness rule and change display.
-- `markets/js/data/marketDataClient.js`: Backend data client and per-indicator normalisation (tolerates partial failure; DECISIONS.md D-015).
+- `markets/js/dashboard.js`: Orchestration: endpoint resolution (including the localhost-only `?api=` override), loading/success/failure flow, asset-class tabs and hash routing (`#rates`, `#rates/us10y`).
+- `markets/js/indicators.js`: Indicator display labels and fallbacks, and the asset classes (tab contents, overview snapshot, default chart, yield-curve tenors, TradingView display widgets). Units, decimals and freshness rules come from the API record when present.
+- `markets/js/data/marketDataClient.js`: `/api/market-data` client and per-indicator normalisation (tolerates partial failure; DECISIONS.md D-015).
+- `markets/js/data/seriesClient.js`: `/api/series` client (history, cached in memory per range) and date helpers.
 - `markets/js/data/freshness.js`: Observation-date parsing and the staleness rule (D-014).
-- `markets/js/ui/format.js`: Formatting of values, observation dates (date-only: no invented time), retrieval times and basis points.
-- `markets/js/ui/renderOverview.js`: Card rendering and the data-feed status.
+- `markets/js/ui/format.js`: Formatting of values by unit, dates (date-only: no invented time) and moves (`describeMove`: bp for yields and spreads, unit and per cent for prices).
+- `markets/js/ui/renderOverview.js`: Overview quote groups, shared `renderQuote`, and the data-feed status.
+- `markets/js/ui/detailPanel.js`: One asset-class panel: latest-value table, history chart with ranges, yield curve, third-party widgets.
+- `markets/js/ui/charts.js`: Hand-rolled SVG charts (time series, yield curve, sparkline) with hover and keyboard crosshairs.
+- `markets/js/ui/tradingview.js`: TradingView display-only widget embed (D-010: never read or used in calculations).
+- `markets/js/homeSnapshot.js`, `markets/js/home.js`: Live market snapshot on the homepage.
 - `markets/stock-picks.js` and `markets/stock-picks-data.js`: Stock-pick functionality.
 - `_config.yml`: GitHub Pages (Jekyll) exclusions. Any new development-only file must be listed here.
 - `package.json`, `vitest.config.js`, `test/`: development-only tests (Vitest + jsdom). Never published.
@@ -75,7 +80,7 @@ The dashboard should progressively support:
 ### Market overview
 - US Treasury yields
 - Major FX pairs
-- US Dollar Index (DXY)
+- The US dollar (FRED DTWEXBGS, the Nominal Broad U.S. Dollar Index; never labelled DXY)
 - Gold
 - Major equity indices
 
@@ -118,7 +123,7 @@ Coordinate with the backend repository before changing shared API contracts.
 Automated tests (development-only; run in this folder):
 
 - `npm.cmd test -- --run`: the full Vitest suite, once.
-- Rendering tests load the real `markets/index.html` into jsdom, so markup changes must keep the `data-indicator`, `data-card-*` and `data-feed-status` hooks working.
+- Rendering tests load the real `markets/index.html` and `index.html` into jsdom, so markup changes must keep the `[role="tab"][data-tab]`, `data-overview`, `data-panels`, `data-feed-status` and homepage `.home-quote[data-indicator]` hooks working.
 - After changing package files, run `npm.cmd install`. `node_modules/` is git-ignored.
 
 Local browser testing:
@@ -126,7 +131,7 @@ Local browser testing:
 - Serve the site with Live Server (workspace settings serve `Website/` on port 5500) or `python -m http.server 5500 --directory Website`.
 - Run the API locally with `npm.cmd run dev` in `vernacchio-markets-api/` (port 8787).
 - Open `http://localhost:5500/markets/?api=http://localhost:8787/api/market-data`. The override only works on localhost, so the production meta tag never needs editing.
-- Headless checks: `msedge --headless=new --screenshot` works, but Windows enforces a minimum window width of about 500 px. For phone widths, render the page inside a 375 px iframe.
+- Headless checks: use `node ../tools/cdp-shot.mjs <url> <out.png> <width> <height> <mobile 0|1> [waitMs]` for true mobile emulation; it also reports console errors and horizontal overflow.
 
 After frontend changes:
 

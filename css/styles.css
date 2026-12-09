@@ -3,7 +3,19 @@
     margin: 0;
     padding: 0;
     font-family: 'kumbh Sans', sans-serif;
+}
+
+/* Clip horizontal overflow once, at the page level. Applying overflow-x to every
+   element (as this rule once did) turns headings and blocks into scroll containers
+   that show their own scrollbars. The body's value propagates to the viewport. */
+body {
     overflow-x: hidden;
+}
+
+@supports (overflow-x: clip) {
+    body {
+        overflow-x: clip;
+    }
 }
 
 .navbar__container {
@@ -17,6 +29,8 @@
     margin: 0 auto;
     padding: 0 50px;
     position: fixed;
+    top: 0;
+    left: 0;
 }
 
 #navbar__logo {
@@ -597,4 +611,301 @@
     .articles__heading {
         font-size: 1.8rem;
     }
+}
+
+/* Homepage: markets dashboard feature */
+
+.home-markets {
+    padding: 4rem 20px;
+    background: #f3dfc1;
+    color: #333330;
+}
+
+.home-markets__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    gap: 3rem;
+    align-items: center;
+    max-width: 1180px;
+    margin: 0 auto;
+}
+
+.home-markets__eyebrow {
+    color: #6a625f;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.home-markets h2 {
+    margin-top: 0.6rem;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.08;
+}
+
+.home-markets__lede {
+    max-width: 560px;
+    margin-top: 1rem;
+    color: #45423e;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.15rem;
+    line-height: 1.6;
+}
+
+.home-markets__features {
+    display: grid;
+    gap: 0.7rem;
+    max-width: 560px;
+    margin-top: 1.5rem;
+    list-style: none;
+}
+
+.home-markets__features li {
+    padding-left: 1rem;
+    border-left: 2px solid #494747;
+    color: #4a4746;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.home-markets__features strong {
+    display: block;
+    color: #333330;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.home-markets__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.5rem;
+    margin-top: 2rem;
+}
+
+.home-markets__secondary {
+    color: #333330;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-color: rgba(51, 51, 48, 0.35);
+    text-underline-offset: 4px;
+}
+
+.home-markets__secondary:hover {
+    text-decoration-color: currentColor;
+}
+
+.home-markets__panel {
+    padding: 1.5rem;
+    border: 1px solid rgba(73, 71, 71, 0.14);
+    border-radius: 14px;
+    background: #fffdf9;
+    box-shadow: 0 16px 36px rgba(48, 48, 47, 0.1);
+}
+
+.home-markets__panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid #494747;
+}
+
+.home-markets__panel-head h3 {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.home-markets__status {
+    color: #8a847c;
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.home-markets__quotes {
+    list-style: none;
+}
+
+.home-quote {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.75rem 0.2rem;
+    border-bottom: 1px solid rgba(73, 71, 71, 0.12);
+    color: inherit;
+    text-decoration: none;
+}
+
+.home-quote:hover {
+    background: rgba(73, 71, 71, 0.04);
+}
+
+.home-quote__name {
+    color: #494747;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.home-quote__value {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.home-quote .quote__change {
+    min-width: 6.5rem;
+    text-align: right;
+}
+
+.home-quote[data-status="loading"] .home-quote__value,
+.home-quote[data-status="error"] .home-quote__value,
+.home-quote[data-status="missing"] .home-quote__value {
+    color: #b0aaa1;
+}
+
+.quote__change {
+    color: #77716a;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.quote__mark {
+    margin-right: 0.3em;
+    font-size: 0.7em;
+}
+
+.quote__change[data-direction="up"] {
+    color: #2f6b45;
+}
+
+.quote__change[data-direction="down"] {
+    color: #a23b2a;
+}
+
+.quote__change[data-direction="flat"] .quote__mark {
+    color: #a09a91;
+}
+
+.home-markets__spark {
+    margin: 1rem 0 0;
+}
+
+.home-markets__spark[hidden] {
+    display: none;
+}
+
+.home-markets__spark-chart .sparkline {
+    display: block;
+    width: 100%;
+    height: 72px;
+}
+
+.sparkline__line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.sparkline__labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.25rem;
+    color: #8a847c;
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-markets__spark figcaption {
+    margin-top: 0.15rem;
+    color: #77716a;
+    font-size: 0.75rem;
+}
+
+.home-markets__source {
+    margin-top: 0.9rem;
+    color: #8a847c;
+    font-size: 0.72rem;
+}
+
+/* Homepage: article card */
+
+.article-card {
+    display: block;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 1.75rem;
+    border: 1px solid rgba(73, 71, 71, 0.12);
+    border-radius: 14px;
+    background: #fffdf9;
+    color: inherit;
+    text-decoration: none;
+    transition: box-shadow 0.2s ease;
+}
+
+.article-card:hover {
+    box-shadow: 0 10px 24px rgba(48, 48, 47, 0.1);
+}
+
+.article-card__title {
+    color: #333330;
+    font-size: 1.9rem;
+    font-weight: 500;
+    line-height: 1.15;
+}
+
+.article-card__text {
+    margin-top: 0.6rem;
+    color: #4a4746;
+    font-size: 1.05rem;
+    line-height: 1.6;
+}
+
+.article-card__more {
+    display: inline-block;
+    margin-top: 1rem;
+    color: #333330;
+    font-family: 'Kumbh Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+@media screen and (max-width: 900px) {
+    .home-markets__inner {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .home-markets {
+        padding: 3rem 16px;
+    }
+
+    .home-markets__panel {
+        padding: 1.1rem;
+    }
+
+    .home-quote {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name value"
+            "name change";
+        row-gap: 0.1rem;
+    }
+
+    .home-quote__name { grid-area: name; align-self: center; }
+    .home-quote__value { grid-area: value; }
+    .home-quote .quote__change { grid-area: change; min-width: 0; }
 }

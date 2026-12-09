@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="A cross-asset markets dashboard from Vernacch.io." />
+    <meta name="description" content="A cross-asset markets dashboard: US Treasury yields and the curve, FX, the dollar and oil, sourced from FRED with history charts." />
     <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
     <title>Markets – Vernacch.io</title>
     <link rel="stylesheet" href="/css/styles.css" />
@@ -42,100 +42,34 @@
 
     <main class="markets">
         <section class="markets__intro" aria-labelledby="markets-title">
-            <p class="markets__eyebrow">Vernacch.io · Cross-asset view</p>
             <div class="markets__heading">
                 <div>
+                    <p class="markets__eyebrow">Vernacch.io · Cross-asset view</p>
                     <h1 id="markets-title">Markets dashboard</h1>
-                    <p class="markets__subtitle">A macro lens on rates, currencies, commodities and equities.</p>
                 </div>
                 <p class="markets__status" data-feed-status data-state="loading" role="status">
                     <span class="markets__status-dot" aria-hidden="true"></span>
                     <span data-feed-status-text>Connecting to data feed…</span>
                 </p>
             </div>
+            <p class="markets__as-of" data-overview-notice data-default-text="End-of-day data from official sources, not real-time. Change is measured from the previous observation.">End-of-day data from official sources, not real-time. Change is measured from the previous observation.</p>
         </section>
 
-        <section class="markets__section" aria-labelledby="overview-title">
-            <div class="markets__section-heading">
-                <div>
-                    <p class="markets__eyebrow">The big picture</p>
-                    <h2 id="overview-title">Market overview</h2>
-                </div>
-                <p class="markets__as-of" data-overview-notice data-default-text="Not real-time. Each value shows its observation date and when it was retrieved.">Not real-time. Each value shows its observation date and when it was retrieved.</p>
+        <section class="markets__board" aria-label="Market data">
+            <div class="markets__tabs" role="tablist" aria-label="Asset classes">
+                <button type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+                <button type="button" role="tab" id="tab-rates" data-tab="rates" aria-controls="panel-rates" aria-selected="false" tabindex="-1">Rates</button>
+                <button type="button" role="tab" id="tab-fx" data-tab="fx" aria-controls="panel-fx" aria-selected="false" tabindex="-1">FX</button>
+                <button type="button" role="tab" id="tab-commodities" data-tab="commodities" aria-controls="panel-commodities" aria-selected="false" tabindex="-1">Commodities</button>
+                <button type="button" role="tab" id="tab-equities" data-tab="equities" aria-controls="panel-equities" aria-selected="false" tabindex="-1">Equities</button>
             </div>
 
-            <div class="markets__grid">
-                <article class="market-card" data-indicator="us10y">
-                    <div class="market-card__topline">
-                        <p class="market-card__category">Rates</p>
-                        <span class="market-card__symbol">US 10Y</span>
-                    </div>
-                    <h3>US Treasury yield</h3>
-                    <p class="market-card__value" aria-label="No data available">—<span hidden>%</span></p>
-                    <p class="market-card__change" data-card-change hidden></p>
-                    <p class="market-card__note">10-year benchmark</p>
-                    <dl class="market-card__meta" data-card-meta hidden>
-                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
-                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
-                    </dl>
-                </article>
-                <article class="market-card" data-indicator="eurusd">
-                    <div class="market-card__topline">
-                        <p class="market-card__category">Currencies</p>
-                        <span class="market-card__symbol">EUR/USD</span>
-                    </div>
-                    <h3>Euro / US dollar</h3>
-                    <p class="market-card__value" aria-label="No data available">—</p>
-                    <p class="market-card__change" data-card-change hidden></p>
-                    <p class="market-card__note">Major currency pair</p>
-                    <dl class="market-card__meta" data-card-meta hidden>
-                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
-                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
-                    </dl>
-                </article>
-                <article class="market-card" data-indicator="dxy">
-                    <div class="market-card__topline">
-                        <p class="market-card__category">Currencies</p>
-                        <span class="market-card__symbol">DXY</span>
-                    </div>
-                    <h3>US dollar index</h3>
-                    <p class="market-card__value" aria-label="No data available">—</p>
-                    <p class="market-card__change" data-card-change hidden></p>
-                    <p class="market-card__note">Broad dollar strength</p>
-                    <dl class="market-card__meta" data-card-meta hidden>
-                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
-                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
-                    </dl>
-                </article>
-                <article class="market-card" data-indicator="gold">
-                    <div class="market-card__topline">
-                        <p class="market-card__category">Commodities</p>
-                        <span class="market-card__symbol">GOLD</span>
-                    </div>
-                    <h3>Gold</h3>
-                    <p class="market-card__value" aria-label="No data available">—</p>
-                    <p class="market-card__change" data-card-change hidden></p>
-                    <p class="market-card__note">Spot price · USD</p>
-                    <dl class="market-card__meta" data-card-meta hidden>
-                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
-                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
-                    </dl>
-                </article>
-                <article class="market-card" data-indicator="sp500">
-                    <div class="market-card__topline">
-                        <p class="market-card__category">Equities</p>
-                        <span class="market-card__symbol">S&amp;P 500</span>
-                    </div>
-                    <h3>US large-cap equities</h3>
-                    <p class="market-card__value" aria-label="No data available">—</p>
-                    <p class="market-card__change" data-card-change hidden></p>
-                    <p class="market-card__note">Broad US equity benchmark</p>
-                    <dl class="market-card__meta" data-card-meta hidden>
-                        <div><dt>Observed</dt><dd data-card-observed></dd></div>
-                        <div><dt>Retrieved</dt><dd data-card-retrieved></dd></div>
-                    </dl>
-                </article>
+            <div class="markets__panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" data-panel="overview">
+                <div class="snapshots" data-overview>
+                    <noscript><p class="markets__noscript">The dashboard needs JavaScript to load market data.</p></noscript>
+                </div>
             </div>
+            <div data-panels></div>
         </section>
 
         <section class="stock-pick" aria-labelledby="stock-pick-title">
@@ -231,12 +165,14 @@
 
         <section class="markets__context" aria-labelledby="context-title">
             <div>
-                <p class="markets__eyebrow">Coming next</p>
-                <h2 id="context-title">From market data to context</h2>
+                <p class="markets__eyebrow">About the data</p>
+                <h2 id="context-title">Sourced, dated and never invented</h2>
             </div>
             <p>
-                Historical charts, yield curves and cross-asset comparisons will follow as more data
-                sources are connected. No value is displayed unless it can be sourced reliably.
+                Every figure comes from an official, freely licensed source, chiefly the Federal Reserve
+                Bank of St. Louis (FRED), and shows the date it was observed. Gold and equity indices have
+                no free source licensed for public display yet, so they appear only as clearly labelled
+                third-party charts. Correlation and regression tools are next.
             </p>
         </section>
     </main>

@@ -4,7 +4,8 @@ import {
     formatFrequency,
     formatObservationDate,
     formatRetrievedAt,
-    formatValue
+    formatValue,
+    describeMove
 } from '../markets/js/ui/format.js';
 import { INDICATORS } from '../markets/js/indicators.js';
 
@@ -59,18 +60,47 @@ describe('formatBasisPoints', () => {
 });
 
 describe('formatValue', () => {
-    it('uses the indicator decimals', () => {
-        expect(formatValue(indicator('us10y'), 5.08)).toBe('5.08');
-        expect(formatValue(indicator('us10y'), 5)).toBe('5.00');
+    it('formats each unit with its decimals and symbol', () => {
+        expect(formatValue(indicator('us10y'), 5.08)).toBe('5.08%');
+        expect(formatValue(indicator('us10y'), 5)).toBe('5.00%');
+        expect(formatValue(indicator('us2s10s'), 22)).toBe('22 bp');
+        expect(formatValue(indicator('us2s10s'), -15)).toBe('−15 bp');
         expect(formatValue(indicator('eurusd'), 1.05)).toBe('1.0500');
-    });
-
-    it('formats currency indicators with their suffix', () => {
-        expect(formatValue(indicator('gold'), 2650.5)).toBe('US$2,650.50 / oz');
+        expect(formatValue(indicator('usdbroad'), 124.5892)).toBe('124.59');
+        expect(formatValue(indicator('wti'), 1286.7)).toBe('$1,286.70');
     });
 
     it('shows a dash for non-numbers', () => {
         expect(formatValue(indicator('us10y'), null)).toBe('—');
+    });
+});
+
+describe('describeMove', () => {
+    it('reports yield moves in basis points, never as a percentage', () => {
+        expect(describeMove(indicator('us10y'), { change: 0.03, changeBasisPoints: 3, changePercent: 0.6 }))
+            .toEqual({ text: '+3 bp', direction: 'up', spoken: 'up 3 basis points' });
+        expect(describeMove(indicator('us2s10s'), { change: -3, changeBasisPoints: -3 }))
+            .toMatchObject({ text: '−3 bp', direction: 'down' });
+        expect(describeMove(indicator('us10y'), { change: 0, changeBasisPoints: 0 }))
+            .toMatchObject({ text: '0 bp', direction: 'flat', spoken: 'unchanged' });
+    });
+
+    it('reports price moves in the unit and in per cent', () => {
+        expect(describeMove(indicator('eurusd'), { change: 0.0022, changePercent: 0.20334597 }))
+            .toMatchObject({ text: '+0.0022 (+0.20%)', direction: 'up' });
+        expect(describeMove(indicator('wti'), { change: -1.2, changePercent: -1.364 }))
+            .toMatchObject({ text: '−$1.20 (−1.36%)', direction: 'down' });
+    });
+
+    it('treats a move too small to display as flat', () => {
+        expect(describeMove(indicator('eurusd'), { change: 0.00001, changePercent: 0.001 }))
+            .toMatchObject({ text: '0.0000 (0.00%)', direction: 'flat' });
+    });
+
+    it('returns null without a usable change', () => {
+        expect(describeMove(indicator('us10y'), { changeBasisPoints: null })).toBeNull();
+        expect(describeMove(indicator('eurusd'), { change: null })).toBeNull();
+        expect(describeMove(indicator('eurusd'), null)).toBeNull();
     });
 });
 

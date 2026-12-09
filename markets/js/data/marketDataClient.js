@@ -7,6 +7,8 @@ import { isStale, parseObservation } from './freshness.js';
 //   missing  - no observation (reason: 'not-connected' or 'no-observations')
 //   error    - the provider or response failed for this indicator
 
+const UNITS = new Set(['percent', 'basis-points', 'fx-rate', 'index', 'usd-per-barrel', 'usd-per-ounce']);
+
 function baseResult(indicator, status) {
     return {
         id: indicator.id,
@@ -15,9 +17,29 @@ function baseResult(indicator, status) {
         source: null,
         asOf: null,
         fetchedAt: null,
+        previousValue: null,
         previousAsOf: null,
-        changeBasisPoints: null
+        change: null,
+        changePercent: null,
+        changeBasisPoints: null,
+        meta: indicator
     };
+}
+
+// Display metadata: the API record is authoritative where it supplies valid
+// values; the local indicator configuration is the fallback.
+export function resolveMeta(indicator, record) {
+    const meta = Object.assign({}, indicator);
+    if (!record) return meta;
+    if (typeof record.name === 'string' && record.name.trim()) meta.name = record.name;
+    if (typeof record.unit === 'string' && UNITS.has(record.unit)) meta.unit = record.unit;
+    if (Number.isInteger(record.decimals) && record.decimals >= 0 && record.decimals <= 6) meta.decimals = record.decimals;
+    if (typeof record.frequency === 'string') meta.frequency = record.frequency;
+    if (Number.isInteger(record.maxWeekdaysAfterObservation) && record.maxWeekdaysAfterObservation >= 0) {
+        meta.maxWeekdaysAfterObservation = record.maxWeekdaysAfterObservation;
+    }
+    if (typeof record.message === 'string' && record.message.trim()) meta.message = record.message;
+    return meta;
 }
 
 function errorResult(indicator, record, message) {
@@ -57,6 +79,7 @@ export function normalizeIndicator(indicator, record, now) {
     if (record.status === 'missing' || ((record.status === undefined) && (record.value === null || record.value === undefined))) {
         const hasSource = typeof record.source === 'string' && record.source.trim() !== '';
         return Object.assign(baseResult(indicator, 'missing'), {
+            meta: resolveMeta(indicator, record),
             source: hasSource ? record.source : null,
             fetchedAt: validTimestamp(record.fetchedAt),
             // The API returns source: null for indicators whose provider is not integrated yet.
@@ -73,9 +96,11 @@ export function normalizeIndicator(indicator, record, now) {
         return errorResult(indicator, record, 'The provider response is missing a valid value, source, or observation date.');
     }
 
+    const meta = resolveMeta(indicator, record);
     const previousAsOf = validDate(record.previousAsOf);
-    const changeBasisPoints = previousAsOf ? finiteOrNull(record.changeBasisPoints) : null;
-    const stale = record.status === 'stale' || isStale(asOf, indicator.freshness, now);
+    const hasPrevious = Boolean(previousAsOf) && previousAsOf < asOf;
+    const stale = record.status === 'stale'
+        || isStale(asOf, { maxWeekdaysAfterObservation: meta.maxWeekdaysAfterObservation }, now);
 
     return {
         id: indicator.id,
@@ -84,8 +109,12 @@ export function normalizeIndicator(indicator, record, now) {
         source: record.source,
         asOf: asOf,
         fetchedAt: validTimestamp(record.fetchedAt),
-        previousAsOf: changeBasisPoints === null ? null : previousAsOf,
-        changeBasisPoints: changeBasisPoints
+        previousValue: hasPrevious ? finiteOrNull(record.previousValue) : null,
+        previousAsOf: hasPrevious ? previousAsOf : null,
+        change: hasPrevious ? finiteOrNull(record.change) : null,
+        changePercent: hasPrevious ? finiteOrNull(record.changePercent) : null,
+        changeBasisPoints: hasPrevious ? finiteOrNull(record.changeBasisPoints) : null,
+        meta: meta
     };
 }
 

@@ -1,61 +1,108 @@
-// Display metadata for the market overview cards.
+// Presentation configuration for the markets dashboard.
+// Authoritative metadata (units, decimals, freshness, source) comes from the API
+// with each record; the values here are display labels and fallbacks used when a
+// record is unavailable.
 //
-// frequency: the observation frequency of the connected series, or null when no
-//   provider is connected yet.
-// freshness: when an observation counts as stale (see data/freshness.js).
-//   Daily series: stale once more than 3 weekdays have passed after the
-//   observation date (FRED publishes daily Treasury yields the next business day).
-// change: how the day-on-day change is displayed, or null for none.
-//   'basis-points' uses the API's changeBasisPoints field (yields and spreads).
+// unit: percent | basis-points | fx-rate | index | usd-per-barrel | usd-per-ounce
+// maxWeekdaysAfterObservation: staleness rule for daily data (DECISIONS.md D-014).
+
+function indicator(id, shortName, name, unit, decimals, maxWeekdaysAfterObservation) {
+    return Object.freeze({
+        id: id,
+        shortName: shortName,
+        name: name,
+        unit: unit,
+        decimals: decimals,
+        maxWeekdaysAfterObservation: maxWeekdaysAfterObservation,
+        // Indicators without a freshness rule have no connected data source yet.
+        connected: maxWeekdaysAfterObservation !== null
+    });
+}
+
 export const INDICATORS = Object.freeze([
+    indicator('us2y', 'US 2Y', 'US 2-year Treasury yield', 'percent', 2, 3),
+    indicator('us5y', 'US 5Y', 'US 5-year Treasury yield', 'percent', 2, 3),
+    indicator('us10y', 'US 10Y', 'US 10-year Treasury yield', 'percent', 2, 3),
+    indicator('us30y', 'US 30Y', 'US 30-year Treasury yield', 'percent', 2, 3),
+    indicator('us2s10s', '2s10s', 'US 2s10s Treasury curve (10Y − 2Y)', 'basis-points', 0, 3),
+    indicator('us5s30s', '5s30s', 'US 5s30s Treasury curve (30Y − 5Y)', 'basis-points', 0, 3),
+    indicator('us10yreal', '10Y real', 'US 10-year real yield (TIPS)', 'percent', 2, 3),
+    indicator('us10ybe', '10Y breakeven', 'US 10-year breakeven inflation', 'percent', 2, 3),
+    indicator('eurusd', 'EUR/USD', 'Euro / US dollar', 'fx-rate', 4, 7),
+    indicator('gbpusd', 'GBP/USD', 'British pound / US dollar', 'fx-rate', 4, 7),
+    indicator('usdjpy', 'USD/JPY', 'US dollar / Japanese yen', 'fx-rate', 2, 7),
+    indicator('usdbroad', 'Broad dollar', 'Nominal Broad U.S. Dollar Index', 'index', 2, 7),
+    indicator('wti', 'WTI', 'WTI crude oil (spot)', 'usd-per-barrel', 2, 9),
+    indicator('brent', 'Brent', 'Brent crude oil (spot)', 'usd-per-barrel', 2, 9),
+    indicator('gold', 'Gold', 'Gold', 'usd-per-ounce', 2, null),
+    indicator('sp500', 'S&P 500', 'S&P 500', 'index', 2, null)
+]);
+
+const BY_ID = new Map(INDICATORS.map(function (item) { return [item.id, item]; }));
+
+export function getIndicator(id) {
+    return BY_ID.get(id) || null;
+}
+
+// TradingView widgets are display-only (DECISIONS.md D-010): their prices are
+// indicative, never read, stored or used in calculations on this site.
+export const ASSET_CLASSES = Object.freeze([
     Object.freeze({
-        id: 'us10y',
-        symbol: 'US 10Y',
-        name: 'US Treasury yield',
-        unit: 'percent',
-        frequency: 'daily',
-        freshness: Object.freeze({ maxWeekdaysAfterObservation: 3 }),
-        change: Object.freeze({ display: 'basis-points' }),
-        format: Object.freeze({ type: 'number', decimals: 2 })
+        id: 'rates',
+        label: 'Rates',
+        title: 'US rates',
+        intro: 'Treasury yields across the curve, its slope, and the split of nominal yields into real yields and inflation expectations.',
+        indicators: ['us2y', 'us5y', 'us10y', 'us30y', 'us2s10s', 'us5s30s', 'us10yreal', 'us10ybe'],
+        snapshot: ['us2y', 'us10y', 'us2s10s', 'us10yreal'],
+        defaultChart: 'us10y',
+        curve: Object.freeze([
+            Object.freeze({ id: 'us2y', label: '2Y' }),
+            Object.freeze({ id: 'us5y', label: '5Y' }),
+            Object.freeze({ id: 'us10y', label: '10Y' }),
+            Object.freeze({ id: 'us30y', label: '30Y' })
+        ]),
+        widgets: Object.freeze([])
     }),
     Object.freeze({
-        id: 'eurusd',
-        symbol: 'EUR/USD',
-        name: 'Euro / US dollar',
-        unit: 'exchange rate',
-        frequency: null,
-        freshness: null,
-        change: null,
-        format: Object.freeze({ type: 'number', decimals: 4 })
+        id: 'fx',
+        label: 'FX',
+        title: 'Currencies and the dollar',
+        intro: 'Major dollar pairs and the Federal Reserve’s trade-weighted broad dollar index. FX data is published weekly with a lag, so values trail the market by several days.',
+        indicators: ['usdbroad', 'eurusd', 'gbpusd', 'usdjpy'],
+        snapshot: ['eurusd', 'gbpusd', 'usdjpy', 'usdbroad'],
+        defaultChart: 'usdbroad',
+        curve: null,
+        widgets: Object.freeze([])
     }),
     Object.freeze({
-        id: 'dxy',
-        symbol: 'DXY',
-        name: 'US dollar index',
-        unit: 'index points',
-        frequency: null,
-        freshness: null,
-        change: null,
-        format: Object.freeze({ type: 'number', decimals: 2 })
+        id: 'commodities',
+        label: 'Commodities',
+        title: 'Commodities',
+        intro: 'Crude oil spot prices from the US Energy Information Administration. Gold has no free data source licensed for public display, so it appears only as an indicative third-party chart.',
+        indicators: ['wti', 'brent', 'gold'],
+        snapshot: ['wti', 'brent', 'gold'],
+        defaultChart: 'wti',
+        curve: null,
+        widgets: Object.freeze([
+            Object.freeze({ symbol: 'OANDA:XAUUSD', title: 'Gold spot (XAU/USD)', provider: 'OANDA' })
+        ])
     }),
     Object.freeze({
-        id: 'gold',
-        symbol: 'GOLD',
-        name: 'Gold',
-        unit: 'USD per troy ounce',
-        frequency: null,
-        freshness: null,
-        change: null,
-        format: Object.freeze({ type: 'currency', currency: 'USD', decimals: 2, suffix: ' / oz' })
-    }),
-    Object.freeze({
-        id: 'sp500',
-        symbol: 'S&P 500',
-        name: 'US large-cap equities',
-        unit: 'index points',
-        frequency: null,
-        freshness: null,
-        change: null,
-        format: Object.freeze({ type: 'number', decimals: 2 })
+        id: 'equities',
+        label: 'Equities',
+        title: 'Equities',
+        intro: 'No free equity index data licensed for public display has been integrated yet. The charts below are indicative third-party displays.',
+        indicators: ['sp500'],
+        snapshot: ['sp500'],
+        defaultChart: null,
+        curve: null,
+        widgets: Object.freeze([
+            Object.freeze({ symbol: 'FOREXCOM:SPXUSD', title: 'S&P 500 (index CFD)', provider: 'FOREX.com' }),
+            Object.freeze({ symbol: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100 (index CFD)', provider: 'FOREX.com' })
+        ])
     })
 ]);
+
+export function getAssetClass(id) {
+    return ASSET_CLASSES.find(function (assetClass) { return assetClass.id === id; }) || null;
+}

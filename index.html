@@ -13,6 +13,7 @@
         <link rel="icon" type="image/png" sizes="192x192" href="images/favicon-192.png">
         <link rel="icon" type="image/png" sizes="512x512" href="images/favicon-512.png">
 
+        <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data">
         <!-- Open Graph Meta Tags -->
         <meta property="og:title" content="Vernacch.io">
         <meta property="og:description" content="A Student-Led Equity Research Publication: Breaking down events on a Macro and Micro level">
@@ -105,26 +106,81 @@
     </div>
 </div>
 
+<!-- markets dashboard feature -->
+<section class="home-markets" aria-labelledby="home-markets-title">
+    <div class="home-markets__inner">
+        <div class="home-markets__copy">
+            <p class="home-markets__eyebrow">New on Vernacch.io · Markets dashboard</p>
+            <h2 id="home-markets-title">The macro picture, on one page</h2>
+            <p class="home-markets__lede">
+                Treasury yields, the shape of the curve, the dollar, major currencies and oil, each
+                with its source, the date it was observed and its move since the previous close.
+            </p>
+            <ul class="home-markets__features">
+                <li><strong>Rates</strong> 2-year to 30-year Treasuries, the 2s10s and 5s30s curve, real yields and breakevens.</li>
+                <li><strong>FX</strong> EUR/USD, GBP/USD, USD/JPY and the Federal Reserve’s broad dollar index.</li>
+                <li><strong>History</strong> Interactive charts from one month to ten years, and the yield curve now against a month and a year ago.</li>
+            </ul>
+            <div class="home-markets__actions">
+                <a href="/markets/" class="card__link card__link--primary">Open the dashboard</a>
+                <a href="/markets/#rates" class="home-markets__secondary">See the yield curve <span aria-hidden="true">→</span></a>
+            </div>
+        </div>
+
+        <aside class="home-markets__panel" aria-labelledby="home-snapshot-title">
+            <div class="home-markets__panel-head">
+                <h3 id="home-snapshot-title">Market snapshot</h3>
+                <span class="home-markets__status" data-home-status>Loading…</span>
+            </div>
+            <ul class="home-markets__quotes">
+                    <li>
+                        <a class="home-quote" href="/markets/#rates/us10y" data-indicator="us10y" data-status="loading">
+                            <span class="home-quote__name">US 10-year yield</span>
+                            <span class="home-quote__value" data-quote-value>—</span>
+                            <span class="quote__change" data-quote-change data-direction="none">Loading…</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="home-quote" href="/markets/#rates/us2s10s" data-indicator="us2s10s" data-status="loading">
+                            <span class="home-quote__name">2s10s curve</span>
+                            <span class="home-quote__value" data-quote-value>—</span>
+                            <span class="quote__change" data-quote-change data-direction="none">Loading…</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="home-quote" href="/markets/#fx/eurusd" data-indicator="eurusd" data-status="loading">
+                            <span class="home-quote__name">EUR/USD</span>
+                            <span class="home-quote__value" data-quote-value>—</span>
+                            <span class="quote__change" data-quote-change data-direction="none">Loading…</span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="home-quote" href="/markets/#fx/usdbroad" data-indicator="usdbroad" data-status="loading">
+                            <span class="home-quote__name">Broad dollar index</span>
+                            <span class="home-quote__value" data-quote-value>—</span>
+                            <span class="quote__change" data-quote-change data-direction="none">Loading…</span>
+                        </a>
+                    </li>
+            </ul>
+            <figure class="home-markets__spark">
+                <div class="home-markets__spark-chart" data-home-spark></div>
+                <figcaption data-home-spark-caption>US 10-year yield, last three months</figcaption>
+            </figure>
+            <p class="home-markets__source" data-home-asof>End-of-day data from FRED. Not real-time.</p>
+        </aside>
+    </div>
+</section>
+
 <!-- articles section -->
 <section class="articles">
     <h2 class="articles__heading">Latest Articles</h2>
     <div class="cards">
-        <div class="card card--feature">
-            <div class="card__visual">
-                <img src="/images/coming-soon.png" alt="Coming soon macroeconomics image" class="card__image" />
-                <span class="card__badge">Current publication</span>
-            </div>
-            <div class="card__content">
-                <span class="card__eyebrow">Premium publication</span>
-                <h3 class="card__title">Coming Soon</h3>
-                <p class="card__description">Macroeconomic articles and views linking macroeconomics across assets, including a markets dashboard covering rates, FX, commodities, credit and equities.</p>
-                <p class="card__detail">A cross-asset lens designed to connect macro narratives with investment context across rates, currencies, commodities, credit and equities.</p>
-                <div class="card__actions">
-                    <a href="/articles/edition1.html" class="card__link card__link--primary">Check out!</a>
-                    <span class="card__meta">Existing publication: The Alphabet play</span>
-                </div>
-            </div>
-        </div>
+        <a class="article-card" href="/articles/edition1.html">
+            <span class="card__eyebrow">Edition 1 · June to August 2025</span>
+            <h3 class="article-card__title">The Alphabet play</h3>
+            <p class="article-card__text">Three months of a new portfolio measured against the S&amp;P 500, the case for Alphabet, and the macro backdrop behind it.</p>
+            <span class="article-card__more">Read the edition <span aria-hidden="true">→</span></span>
+        </a>
     </div>
 </section>
     </main>
@@ -216,6 +272,7 @@
         });
     </script>
     <script src="script.js"></script>
+    <script type="module" src="/markets/js/home.js"></script>
     </body>
 </html>
             
