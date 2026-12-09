@@ -83,6 +83,12 @@ export const ASSET_CLASSES = Object.freeze([
         snapshot: ['wti', 'brent', 'gold'],
         defaultChart: 'wti',
         curve: null,
+        // Verified 2026-12-09 (ROADMAP.md W-06, DECISIONS.md D-014): FRED updates the EIA
+        // spot-price series weekly, normally on Wednesdays, through the previous day.
+        publication: Object.freeze({
+            short: 'EIA spot prices, published weekly',
+            long: 'The EIA publishes these daily spot prices once a week, normally on Wednesdays, so the latest observation is usually 1–7 business days old. A price is marked stale after 9 weekdays without a newer observation, which means a weekly release has been missed.'
+        }),
         widgets: Object.freeze([
             Object.freeze({ symbol: 'OANDA:XAUUSD', title: 'Gold spot (XAU/USD)', provider: 'OANDA' })
         ])

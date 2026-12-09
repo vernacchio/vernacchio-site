@@ -2,6 +2,7 @@ import { ASSET_CLASSES, getIndicator } from '../indicators.js';
 import { h, clear } from './dom.js';
 import {
     describeMove,
+    describeStaleness,
     DIRECTION_MARKS,
     formatObservationDate,
     formatValue
@@ -53,7 +54,7 @@ export function describeQuote(result) {
         meta.name + ' ' + formatValue(meta, result.value),
         move ? move.spoken + ' since ' + formatObservationDate(result.previousAsOf) : '',
         'observed ' + formatObservationDate(result.asOf),
-        result.status === 'stale' ? 'stale: no newer observation available' : ''
+        describeStaleness(result)
     ]) + '.';
 }
 
@@ -81,7 +82,7 @@ export function renderQuote(element, result) {
 
     if (dateElement) {
         dateElement.textContent = showValue
-            ? joinParts([formatObservationDate(result.asOf), result.status === 'stale' ? 'stale' : ''])
+            ? joinParts([formatObservationDate(result.asOf), describeStaleness(result)])
             : '';
     }
 
@@ -101,7 +102,9 @@ function quoteLink(assetClass, id) {
         }, [
             h('span', { className: 'quote__name', text: indicator.shortName }),
             h('span', { className: 'quote__value', dataset: { quoteValue: '' }, text: '—' }),
-            h('span', { className: 'quote__change', dataset: { quoteChange: '', direction: 'none' }, text: 'Loading…' })
+            h('span', { className: 'quote__change', dataset: { quoteChange: '', direction: 'none' }, text: 'Loading…' }),
+            // Series published on their own schedule show their own observation date.
+            assetClass.publication ? h('span', { className: 'quote__date', dataset: { quoteDate: '' } }) : null
         ])
     ]);
 }
@@ -123,7 +126,8 @@ export function buildOverview(container, classes = ASSET_CLASSES) {
             h('ul', { className: 'snapshot__list' }, assetClass.snapshot.map(function (id) {
                 return quoteLink(assetClass, id);
             })),
-            h('p', { className: 'snapshot__asof', dataset: { snapshotAsof: '' } })
+            h('p', { className: 'snapshot__asof', dataset: { snapshotAsof: '' } }),
+            assetClass.publication ? h('p', { className: 'snapshot__publication', text: assetClass.publication.short }) : null
         ]));
     });
 }
@@ -148,7 +152,8 @@ export function renderOverview(resultsById, root = document) {
         const results = Array.from(group.querySelectorAll('.quote[data-indicator]')).map(function (element) {
             return resultsById.get(element.dataset.indicator);
         }).filter(Boolean);
-        asOf.textContent = describeObservedRange(results);
+        // Groups whose quotes carry their own dates do not repeat them as a range.
+        asOf.textContent = group.querySelector('[data-quote-date]') ? '' : describeObservedRange(results);
     });
 }
 

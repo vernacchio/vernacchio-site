@@ -2,7 +2,7 @@ import { getIndicator } from '../indicators.js';
 import { daysBefore, shiftDate, valueOnOrBefore } from '../data/seriesClient.js';
 import { renderCurveChart, renderTimeSeriesChart, observeWidth, SERIES_COLORS, SERIES_DASHES } from './charts.js';
 import { h, clear } from './dom.js';
-import { describeMove, DIRECTION_MARKS, formatObservationDate, formatValue } from './format.js';
+import { describeMove, DIRECTION_MARKS, formatObservationDate, formatRetrievedAt, formatValue } from './format.js';
 import { hasValue, renderQuote } from './renderOverview.js';
 import { mountTradingViewWidget } from './tradingview.js';
 
@@ -20,7 +20,7 @@ const CURVE_LOOKBACK_DAYS = 400;
 const SOURCE_NOTES = Object.freeze({
     rates: 'Source: Federal Reserve H.15 via FRED (Federal Reserve Bank of St. Louis). End-of-day yields, published the next business day. Spreads are calculated here from same-day observations.',
     fx: 'Source: Federal Reserve H.10 via FRED. Noon buying rates in New York, published weekly with a lag. The broad dollar index is the Fed’s trade-weighted index, not the ICE US Dollar Index (DXY).',
-    commodities: 'Source: US Energy Information Administration via FRED. Daily spot prices, published with a lag of about a week.',
+    commodities: 'Source: U.S. Energy Information Administration (EIA) spot prices, via FRED. Each date is the trading day the price refers to.',
     equities: 'No equity index data source is connected.'
 });
 
@@ -125,6 +125,9 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
         tbody.appendChild(row);
     });
 
+    // When this site fetched the data: kept apart from the observation dates above.
+    const retrievedNote = h('p', { className: 'detail__retrieved', dataset: { retrieved: '' } });
+
     const table = h('table', { className: 'detail-table' }, [
         h('caption', { className: 'visually-hidden', text: assetClass.title + ': latest observations and change since the previous observation' }),
         h('thead', null, [h('tr', null, [
@@ -138,7 +141,9 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     const tableBlock = h('div', { className: 'detail__table' }, [
         table,
         h('p', { className: 'detail__footnote', text: 'Change is measured from the previous published observation. Yields and spreads move in basis points (1 bp = 0.01 percentage points); prices in their own unit and per cent.' }),
-        h('p', { className: 'detail__source', text: SOURCE_NOTES[assetClass.id] || '' })
+        h('p', { className: 'detail__source', text: SOURCE_NOTES[assetClass.id] || '' }),
+        assetClass.publication ? h('p', { className: 'detail__source', text: assetClass.publication.long }) : null,
+        retrievedNote
     ]);
 
     const body = h('div', { className: 'detail__body' + (assetClass.defaultChart ? '' : ' detail__body--single') }, [tableBlock]);
@@ -308,10 +313,17 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
         element: panel,
         update(nextResults) {
             results = nextResults;
+            const retrieved = [];
             rows.forEach(function (row, id) {
                 const result = results.get(id);
                 if (result) renderQuote(row, result);
+                if (hasValue(result) && result.fetchedAt) retrieved.push(result.fetchedAt);
             });
+            retrieved.sort();
+            retrievedNote.textContent = retrieved.length
+                ? 'Retrieved by this site ' + formatRetrievedAt(retrieved[retrieved.length - 1])
+                    + '. This is when the published data was fetched, not when prices were observed.'
+                : '';
             if (initialised && chartElements && chartElements.title && selectedId) {
                 const result = results.get(selectedId);
                 if (hasValue(result)) chartElements.title.textContent = result.meta.name;

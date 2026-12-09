@@ -63,6 +63,22 @@ export function formatRetrievedAt(fetchedAt) {
     return dateTimeFormatter.format(new Date(parsed.time)) + ' UTC';
 }
 
+// One wording for data states across every asset class (ROADMAP.md W-06):
+// stale and unavailable values are labelled in words next to their date,
+// never hidden behind a recent retrieval time.
+export function describeStaleness(result) {
+    if (!result || result.status !== 'stale') return '';
+    return Number.isFinite(result.weekdaysOld)
+        ? 'stale: no newer observation for ' + result.weekdaysOld + ' weekdays'
+        : 'stale: no newer observation';
+}
+
+// "Observed 1 Dec 2026", plus the stale label when it applies.
+export function describeObservation(result) {
+    if (!result || !result.asOf) return '';
+    return ['Observed ' + formatObservationDate(result.asOf), describeStaleness(result)].filter(Boolean).join(' · ');
+}
+
 function formatNumber(value, decimals) {
     return new Intl.NumberFormat('en-GB', {
         minimumFractionDigits: decimals,

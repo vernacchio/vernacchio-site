@@ -305,3 +305,45 @@ describe('resolveEndpoint', () => {
         expect(resolveEndpoint(document, page('http://localhost:5500/markets/?api=javascript:alert(1)'))).toBe(ENDPOINT);
     });
 });
+
+// ROADMAP.md Part B, W-06: commodity observation dates, publication delay and
+// retrieval time are shown separately, with one consistent stale label.
+describe('commodity freshness', () => {
+    const wti = (asOf) => ({
+        id: 'wti', status: 'ok', value: 86.72, source: 'FRED: DCOILWTICO', asOf,
+        fetchedAt: '2026-12-09T09:30:00.000Z', previousValue: 82.77, previousAsOf: '2026-11-20',
+        change: 3.95, changePercent: 4.77, unit: 'usd-per-barrel', decimals: 2, maxWeekdaysAfterObservation: 9
+    });
+    const start = (record, hash = '') => startDashboard(document, productionPage(hash), {
+        fetchImpl: apiFetch(replaceRecord(productionPayload(), record)),
+        now: () => WEDNESDAY
+    });
+
+    it('shows each commodity its own observation date in the overview', async () => {
+        await start(wti('2026-11-26'));
+        expect(text(quote('wti').querySelector('[data-quote-date]'))).toBe('26 Nov 2026');
+        const group = document.querySelector('.snapshot[data-asset-class="commodities"]');
+        expect(text(group.querySelector('.snapshot__publication'))).toBe('EIA spot prices, published weekly');
+        // Rates keep their shared "Observed …" line and no per-quote date.
+        expect(document.querySelector('.quote[data-indicator="us10y"] [data-quote-date]')).toBeNull();
+    });
+
+    it('is fresh after 9 weekdays and stale after 10, with the age in words', async () => {
+        await start(wti('2026-11-26'));
+        expect(quote('wti').dataset.status).toBe('success');
+        await start(wti('2026-11-25'));
+        expect(quote('wti').dataset.status).toBe('stale');
+        expect(text(quote('wti').querySelector('[data-quote-date]')))
+            .toBe('25 Nov 2026 · stale: no newer observation for 10 weekdays');
+    });
+
+    it('keeps the retrieval time apart from the observation date and states the publication cadence', async () => {
+        await start(wti('2026-11-26'), '#commodities');
+        const detail = panel('commodities');
+        expect(text(row('wti').querySelector('[data-quote-date]'))).toBe('26 Nov 2026');
+        expect(text(detail.querySelector('[data-retrieved]')))
+            .toMatch(/^Retrieved by this site 9 Dec 2026, \d\d:\d\d UTC\. This is when the published data was fetched, not when prices were observed\.$/);
+        expect(text(detail)).toMatch(/publishes these daily spot prices once a week, normally on Wednesdays/);
+        expect(text(detail)).toMatch(/stale after 9 weekdays/);
+    });
+});

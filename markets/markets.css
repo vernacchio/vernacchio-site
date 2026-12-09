@@ -343,6 +343,35 @@ a.quote:hover {
     font-size: 0.72rem;
 }
 
+.snapshot__asof:empty {
+    display: none;
+}
+
+/* Per-quote observation date, for series published on their own schedule (W-06). */
+.quote__date {
+    grid-column: 1 / -1;
+    color: #8a847c;
+    font-size: 0.7rem;
+    line-height: 1.4;
+}
+
+.quote__date:empty {
+    display: none;
+}
+
+.snapshot__publication {
+    padding-top: 0.45rem;
+    color: #8a847c;
+    font-size: 0.72rem;
+}
+
+.detail__retrieved {
+    margin-top: 0.4rem;
+    color: #8a847c;
+    font-size: 0.72rem;
+    line-height: 1.55;
+}
+
 /* Asset-class detail */
 
 .detail {

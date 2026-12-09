@@ -1,4 +1,4 @@
-import { isStale, parseObservation } from './freshness.js';
+import { isStale, parseObservation, weekdaysAfter } from './freshness.js';
 
 // Normalised result statuses used by the UI:
 //   loading  - request in flight
@@ -102,12 +102,16 @@ export function normalizeIndicator(indicator, record, now) {
     const stale = record.status === 'stale'
         || isStale(asOf, { maxWeekdaysAfterObservation: meta.maxWeekdaysAfterObservation }, now);
 
+    const observation = parseObservation(asOf);
+
     return {
         id: indicator.id,
         status: stale ? 'stale' : 'success',
         value: record.value,
         source: record.source,
         asOf: asOf,
+        // Weekdays since the observation date, so labels can say how old a value is.
+        weekdaysOld: observation && Number.isFinite(now) ? weekdaysAfter(observation.time, now) : null,
         fetchedAt: validTimestamp(record.fetchedAt),
         previousValue: hasPrevious ? finiteOrNull(record.previousValue) : null,
         previousAsOf: hasPrevious ? previousAsOf : null,
