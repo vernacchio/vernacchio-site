@@ -159,4 +159,4 @@ Before pushing to `main`:
 
 After pushing, verify that the live site serves the new version and that the changed pages work.
 
-Routine commits, pushes to `main` and the resulting deployments are authorised as part of completing a task; see the permissions section of `../CLAUDE.md`. Use a feature branch for larger or multi-step work, and merge to `main` once it is complete and tested.
+Local commits are routine, but pushing to any branch, and so publishing to the live site, requires the owner's explicit approval; see the permissions section of `../CLAUDE.md`. Use a feature branch for larger or multi-step work, and merge to `main` once it is complete and tested.
