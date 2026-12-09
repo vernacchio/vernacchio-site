@@ -15,4 +15,4 @@ exclude:
   - Gemfile.lock
   - test
   - tests
-  - vitest.config.*
+  - vitest.config.js
