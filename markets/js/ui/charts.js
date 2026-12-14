@@ -641,7 +641,9 @@ export function renderScatterChart(container, { points, xMeta, yMeta, xLabel, yL
     const minX = Math.min.apply(null, xs);
     const maxX = Math.max.apply(null, xs);
     const xTicks = niceTicks(minX, maxX, width < 520 ? 5 : 7);
-    const yTicks = niceTicks(Math.min.apply(null, ys), Math.max.apply(null, ys), 6);
+    // The y-axis covers the dots and both ends of the fitted line, so the line is never clipped.
+    const yRange = line ? ys.concat([line.intercept + line.slope * minX, line.intercept + line.slope * maxX]) : ys;
+    const yTicks = niceTicks(Math.min.apply(null, yRange), Math.max.apply(null, yRange), 6);
     const x = scale(xTicks[0], xTicks[xTicks.length - 1], margin.left, size.width - margin.right);
     const y = scale(yTicks[0], yTicks[yTicks.length - 1], size.height - margin.bottom, margin.top);
 
@@ -697,9 +699,11 @@ export function renderScatterChart(container, { points, xMeta, yMeta, xLabel, yL
         const y2 = y(line.intercept + line.slope * maxX);
         svg.appendChild(svgElement('line', { x1: x1, x2: x2, y1: y1, y2: y2, class: 'chart__fit', stroke: SERIES_COLORS[0] }));
         if (lineLabel) {
+            // Labelled just above the line's higher end: the right end for a rising line, the left for a falling one.
+            const rising = line.slope >= 0;
             const label = svgElement('text', {
-                x: x2, y: Math.max(margin.top + 10, Math.min(size.height - margin.bottom - 6, y2 + (line.slope >= 0 ? -8 : 16))),
-                'text-anchor': 'end', class: 'chart__fit-label'
+                x: rising ? x2 : x1, y: Math.max(margin.top + 10, (rising ? y2 : y1) - 8),
+                'text-anchor': rising ? 'end' : 'start', class: 'chart__fit-label'
             });
             label.textContent = lineLabel;
             svg.appendChild(label);
@@ -718,13 +722,23 @@ export function renderScatterChart(container, { points, xMeta, yMeta, xLabel, yL
     svg.appendChild(overlay);
     container.appendChild(svg);
     const tooltip = createTooltip(container);
+    // The tooltip is visual only; keyboard steps are also announced to screen readers.
+    const announcer = document.createElement('p');
+    announcer.className = 'visually-hidden';
+    announcer.setAttribute('aria-live', 'polite');
+    container.appendChild(announcer);
 
     let active = null;
-    const show = function (index) {
+    const show = function (index, announce) {
         active = index;
         const point = points[index];
         const px = x(point.x);
         const py = y(point.y);
+        if (announce) {
+            announcer.textContent = formatObservationDate(point.key) + ': ' + (describePoint ? describePoint(point, index) : []).map(function (item) {
+                return item.label + ' ' + item.value;
+            }).join(', ');
+        }
         marker.setAttribute('cx', px);
         marker.setAttribute('cy', py);
         marker.setAttribute('visibility', 'visible');
@@ -777,10 +791,10 @@ export function renderScatterChart(container, { points, xMeta, yMeta, xLabel, yL
     svg.addEventListener('keydown', function (event) {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
         event.preventDefault();
-        if (event.key === 'Home') return show(0);
-        if (event.key === 'End') return show(points.length - 1);
+        if (event.key === 'Home') return show(0, true);
+        if (event.key === 'End') return show(points.length - 1, true);
         const start = active === null ? points.length - 1 : active;
-        show(Math.max(0, Math.min(points.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))));
+        show(Math.max(0, Math.min(points.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))), true);
     });
 }
 

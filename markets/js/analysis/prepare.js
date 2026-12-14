@@ -2,7 +2,7 @@
 // Pure: no DOM and no network. Every number shown comes from an aligned observation.
 import { alignSeries, FREQUENCIES, resample } from '../analytics/align.js';
 import { correlationByYear, fisherInterval, pairChanges, pearson, rollingCorrelation } from '../analytics/correlation.js';
-import { ols } from '../analytics/regression.js';
+import { ols, regressionByYear } from '../analytics/regression.js';
 import { changesFor, rebase, seriesKind } from '../analytics/transforms.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -183,6 +183,24 @@ export function changeMeasure(indicator) {
         : { unit: '%', noun: 'return', meta: { unit: 'percent', decimals: 2 } };
 }
 
+// How many periods of the given frequency separate two period keys: 1 for consecutive
+// weeks or months; for daily data, the number of weekdays (so a Friday-to-Monday change is 1).
+export function periodsBetween(fromKey, toKey, frequency) {
+    const from = new Date(fromKey + 'T00:00:00Z');
+    const to = new Date(toKey + 'T00:00:00Z');
+    if (frequency === 'weekly') return Math.round((to - from) / (7 * DAY_MS));
+    if (frequency === 'monthly') return (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth();
+    let weekdays = 0;
+    for (let time = from.getTime() + DAY_MS; time <= to.getTime(); time += DAY_MS) {
+        const day = new Date(time).getUTCDay();
+        if (day !== 0 && day !== 6) weekdays += 1;
+    }
+    return weekdays;
+}
+
+// The minimum number of changes in a calendar year for its own regression line.
+export const MIN_CHANGES_PER_YEAR = 20;
+
 // Simple regression of one series' changes on another's (ROADMAP.md M3.3). The pair is
 // aligned on its own, exactly as for its correlation, so N and the sample match.
 // series: as for prepareComparison; y, x: indicator ids (y is explained by x).
@@ -195,6 +213,10 @@ export function prepareRegression(series, { frequency, y, x }) {
         { points: ySeries.points, unit: ySeries.indicator.unit },
         frequency
     );
+    // Each change runs from the previous common period to its own; a missing period in
+    // either series makes a change span more than one period.
+    const fromKeys = changes.keys.map(function (key, index) { return index ? changes.keys[index - 1] : changes.firstKey; });
+    const spanning = changes.keys.filter(function (key, index) { return periodsBetween(fromKeys[index], key, frequency) > 1; }).length;
     return {
         frequency: FREQUENCIES[frequency],
         y: ySeries.indicator,
@@ -202,11 +224,16 @@ export function prepareRegression(series, { frequency, y, x }) {
         yMeasure: changeMeasure(ySeries.indicator),
         xMeasure: changeMeasure(xSeries.indicator),
         keys: changes.keys,
+        fromKeys: fromKeys,
+        spanning: spanning,
         xValues: changes.x,
         yValues: changes.y,
         firstKey: changes.firstKey,
         lastKey: changes.lastKey,
         model: ols(changes.x, changes.y),
-        r: pearson(changes.x, changes.y)
+        r: pearson(changes.x, changes.y),
+        // The same pair in levels, for contrast only (spurious-regression risk; never the headline result).
+        levelsModel: ols(changes.levelsX, changes.levelsY),
+        byYear: regressionByYear(changes.keys, changes.x, changes.y, MIN_CHANGES_PER_YEAR)
     };
 }

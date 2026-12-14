@@ -1688,6 +1688,142 @@ a.quote:hover {
     margin-top: 1.25rem;
 }
 
+/* Regression refinement: linked terms, units, notes and the teaching contents. */
+.analysis__term {
+    color: inherit;
+    text-decoration: underline dotted rgba(73, 71, 71, 0.55);
+    text-underline-offset: 0.18em;
+}
+
+.analysis__term:hover,
+.analysis__term:focus-visible {
+    color: #1f5f9e;
+    text-decoration-color: currentColor;
+}
+
+.analysis__unit {
+    display: block;
+    color: #8a847c;
+    font-size: 0.7rem;
+    font-weight: 400;
+}
+
+.analysis__regression .analysis__reading {
+    margin-top: 1rem;
+}
+
+.analysis__regression .analysis__note,
+.analysis__examples {
+    max-width: 46rem;
+}
+
+.analysis__examples {
+    margin-top: 0.75rem;
+    color: #5f5a54;
+    font-size: 0.8rem;
+    line-height: 1.6;
+}
+
+.analysis__examples a,
+.analysis__back a,
+.analysis__toc a {
+    color: #2f2d2d;
+    text-underline-offset: 0.18em;
+}
+
+.analysis__rationale {
+    color: #5f5a54;
+    font-size: 0.82rem;
+    line-height: 1.6;
+}
+
+.analysis__table-wrap--scroll {
+    width: auto;
+    max-width: 100%;
+    max-height: 24rem;
+}
+
+.analysis__learn-intro {
+    margin-top: 0.4rem;
+    color: #4a4746;
+    font-size: 0.9rem;
+    line-height: 1.65;
+}
+
+.analysis__toc {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem 1.5rem;
+    margin: 1rem 0 0.5rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid rgba(73, 71, 71, 0.12);
+    border-bottom: 1px solid rgba(73, 71, 71, 0.12);
+    font-size: 0.85rem;
+    line-height: 1.55;
+}
+
+.analysis__toc-heading {
+    margin: 0 0 0.25rem;
+    color: #2f2d2d;
+    font-weight: 600;
+}
+
+.analysis__toc ol {
+    margin: 0;
+    padding-left: 1.3rem;
+    color: #5f5a54;
+}
+
+.analysis__back {
+    font-size: 0.8rem;
+}
+
+.analysis__explainer .analysis__table-wrap {
+    width: fit-content;
+    max-width: 100%;
+    max-height: none;
+    margin: 0.75rem 0;
+}
+
+.analysis__explainer .analysis__steps {
+    margin-top: 0.5rem;
+}
+
+.analysis__explainer code {
+    padding: 0 0.2rem;
+    background: rgba(73, 71, 71, 0.07);
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+}
+
+.analysis__worked th,
+.analysis__worked td {
+    white-space: nowrap;
+}
+
+.analysis__total th,
+.analysis__total td {
+    border-top: 1px solid rgba(73, 71, 71, 0.35);
+    font-weight: 600;
+}
+
+.analysis__chain td,
+.analysis__chain th {
+    vertical-align: top;
+}
+
+.analysis__explainer[id],
+.analysis__regression h2,
+.analysis__regression h3 {
+    scroll-margin-top: 5rem;
+}
+
+@media (max-width: 700px) {
+    .analysis__toc {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .chart__dot {
     fill: #494747;
     fill-opacity: 0.4;

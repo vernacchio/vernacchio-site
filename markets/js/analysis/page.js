@@ -112,6 +112,21 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
     notice.textContent = parsed.notices.join(' ');
     notice.hidden = !parsed.notices.length;
 
+    // Teaching-note links (#learn-…) open the note they point to, on click and on arrival.
+    const openNote = function (id) {
+        const note = root.querySelector('details#' + id);
+        if (note) note.open = true;
+    };
+    root.addEventListener('click', function (event) {
+        const link = event.target && event.target.closest ? event.target.closest('a[href^="#learn-"]') : null;
+        if (link) openNote(link.getAttribute('href').slice(1));
+    });
+    if (/^#learn-[a-z0-9-]+$/.test(location.hash || '')) openNote(location.hash.slice(1));
+    // "Back to the results" links in the notes only make sense when there are results.
+    const showBackLinks = function (visible) {
+        root.querySelectorAll('[data-back-to-results]').forEach(function (link) { link.hidden = !visible; });
+    };
+
     // Controls
     const selects = [];
     for (let index = 0; index < MAX_SERIES; index += 1) {
@@ -209,6 +224,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         observers.forEach(function (disconnect) { disconnect(); });
         observers = [];
         clear(output);
+        showBackLinks(false);
         if (!client) {
             output.appendChild(h('p', { className: 'analysis__message', text: 'The data service is not configured.' }));
             return;
@@ -317,6 +333,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
                 roles: roles,
                 onRoles: function (chosen) { update({ regression: chosen }); }
             }));
+            showBackLinks(Boolean(output.querySelector('[data-regression-equation]')));
         } else if (state.series.length < 2) {
             output.appendChild(h('p', { className: 'analysis__message', dataset: { analysisSecondSeries: '' }, text:
                 'Choose a second series to see how their changes are correlated, and to fit a regression of one on the other.' }));
