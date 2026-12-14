@@ -317,7 +317,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
                 roles: roles,
                 onRoles: function (chosen) { update({ regression: chosen }); }
             }));
-        } else {
+        } else if (state.series.length < 2) {
             output.appendChild(h('p', { className: 'analysis__message', dataset: { analysisSecondSeries: '' }, text:
                 'Choose a second series to see how their changes are correlated, and to fit a regression of one on the other.' }));
         }
