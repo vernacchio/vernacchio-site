@@ -70,7 +70,29 @@ if (modal && openSignupButtons.length) {
 
     if (signupForm) {
         const submitButton = signupForm.querySelector('[type="submit"]');
-        const FAILURE = 'Sorry, your sign-up could not be completed. Please try again in a moment.';
+        const FAILURE = 'Sorry, your subscription could not be completed. Please try again in a moment.';
+        const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+        // Cloudflare's published always-pass test key, used on localhost only:
+        // the real widget accepts only its registered hostnames.
+        const TURNSTILE_TEST_SITE_KEY = '1x00000000000000000000AA';
+        const isLocal = LOCAL_HOSTS.indexOf(window.location.hostname) !== -1;
+        let widgetId = null;
+        let turnstileLoading = null;
+
+        function metaContent(name) {
+            const meta = document.querySelector('meta[name="' + name + '"]');
+            return meta ? meta.content.trim() : '';
+        }
+
+        // The Worker's /api/subscribe. On localhost only, ?api= (the local Worker's
+        // market-data URL, as on the dashboard) points sign-ups at the same Worker.
+        function newsletterEndpoint() {
+            if (isLocal) {
+                const override = new URLSearchParams(window.location.search).get('api');
+                if (override && /^https?:\/\//.test(override)) return new URL('/api/subscribe', override).href;
+            }
+            return metaContent('newsletter-endpoint');
+        }
 
         function setMessage(text, state) {
             if (!successText) return;
@@ -78,11 +100,40 @@ if (modal && openSignupButtons.length) {
             successText.dataset.state = state;
         }
 
-        // The only sign-up handler (ROADMAP.md Part B, W-10). It posts to the Brevo form the
-        // same way Brevo's own embed does: multipart fields EMAIL, the empty honeypot
-        // email_address_check and locale, to the form URL with ?isAjax=1. Brevo allows
-        // the vernacchio.live origin, so its JSON reply ({ success, message }) is read and
-        // the visitor is told what actually happened.
+        // Turnstile loads only when the sign-up box is first opened.
+        function loadTurnstile() {
+            if (window.turnstile) return Promise.resolve(window.turnstile);
+            if (!turnstileLoading) {
+                turnstileLoading = new Promise(function (resolve, reject) {
+                    const script = document.createElement('script');
+                    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+                    script.async = true;
+                    script.onload = function () { resolve(window.turnstile); };
+                    script.onerror = function () { turnstileLoading = null; reject(new Error('Turnstile did not load')); };
+                    document.head.appendChild(script);
+                });
+            }
+            return turnstileLoading;
+        }
+
+        function renderTurnstile() {
+            const host = signupForm.querySelector('[data-signup-turnstile]');
+            const siteKey = isLocal ? TURNSTILE_TEST_SITE_KEY : metaContent('turnstile-site-key');
+            if (!host || !siteKey || widgetId !== null) return;
+            loadTurnstile().then(function (api) {
+                if (api && widgetId === null) widgetId = api.render(host, { sitekey: siteKey, theme: 'light', size: 'flexible' });
+            }).catch(function () {
+                setMessage('The spam check could not load. Please refresh the page and try again.', 'error');
+            });
+        }
+
+        openSignupButtons.forEach(function (button) { button.addEventListener('click', renderTurnstile); });
+        if (modal.classList.contains('is-open')) renderTurnstile();
+
+        // The only sign-up handler (ROADMAP.md Part B, W-10; DECISIONS.md D-025). It posts
+        // { email, turnstileToken } to the Worker, which adds the address to the Brevo
+        // newsletter list (single opt-in). Success is shown only when the Worker confirms
+        // that Brevo has the contact on the list.
         signupForm.addEventListener('submit', async function (event) {
             event.preventDefault();
             const emailInput = document.getElementById('signup-email');
@@ -91,39 +142,46 @@ if (modal && openSignupButtons.length) {
                 setMessage('Please enter a valid email address.', 'error');
                 return;
             }
-
-            const endpoint = window.BREVO_SIGNUP_URL || signupForm.dataset.signupEndpoint || '';
+            const endpoint = newsletterEndpoint();
             if (!endpoint) {
                 setMessage('Sign-up is temporarily unavailable. Please try again later.', 'error');
                 return;
             }
-
-            const payload = new FormData();
-            payload.append('EMAIL', email);
-            payload.append('email_address_check', '');
-            payload.append('locale', 'en');
+            const api = window.turnstile;
+            const token = api && widgetId !== null ? api.getResponse(widgetId) : '';
+            if (!token) {
+                setMessage('Please wait for the spam check to finish, then try again.', 'error');
+                return;
+            }
 
             if (submitButton) submitButton.disabled = true;
-            setMessage('Signing you up…', 'pending');
+            setMessage('Subscribing…', 'pending');
             try {
-                const url = endpoint + (endpoint.indexOf('?') === -1 ? '?' : '&') + 'isAjax=1';
-                const response = await fetch(url, { method: 'POST', body: payload });
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify({ email: email, turnstileToken: token })
+                });
                 let result = null;
                 try {
                     result = await response.json();
                 } catch (error) {
                     result = null;
                 }
-                if (response.ok && result && result.success === true) {
-                    setMessage('Thank you for subscribing. Look out for the next publication in your inbox.', 'success');
+                if (response.ok && result && result.ok === true) {
+                    setMessage(result.status === 'already-subscribed'
+                        ? 'You are already subscribed. Thank you.'
+                        : 'You are subscribed. Thank you.', 'success');
                     signupForm.reset();
                 } else {
-                    setMessage(FAILURE, 'error');
+                    setMessage(result && typeof result.error === 'string' ? result.error : FAILURE, 'error');
                 }
             } catch (error) {
                 setMessage(FAILURE, 'error');
             } finally {
                 if (submitButton) submitButton.disabled = false;
+                // A Turnstile token is single-use.
+                if (api && widgetId !== null) api.reset(widgetId);
             }
         });
     }

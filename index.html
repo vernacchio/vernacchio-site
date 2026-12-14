@@ -14,6 +14,8 @@
         <link rel="icon" type="image/png" sizes="512x512" href="images/favicon-512.png">
 
         <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data">
+        <meta name="newsletter-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/subscribe">
+        <meta name="turnstile-site-key" content="0x4AAAAAAGoAQv_EDe-xwng3">
         <!-- Open Graph Meta Tags -->
         <meta property="og:title" content="Vernacch.io">
         <meta property="og:description" content="A Student-Led Equity Research Publication: Breaking down events on a Macro and Micro level">
@@ -202,16 +204,15 @@
             <p class="signup-modal__text">Join the mailing list for fresh macro insights, publication releases and market updates.</p>
             <form class="signup-modal__form" id="signup-form" data-signup-form>
                 <label class="signup-modal__label" for="signup-email">Email address</label>
-                <input id="signup-email" type="email" name="email" placeholder="you@example.com" required />
-                <button type="submit" class="signup-modal__submit">Notify me</button>
+                <input id="signup-email" type="email" name="email" placeholder="you@example.com" maxlength="254" autocomplete="email" required />
+                <p class="signup-modal__consent">You'll receive occasional macro and markets research from Vernacchio Markets. Unsubscribe at any time.</p>
+                <div class="signup-modal__turnstile" data-signup-turnstile></div>
+                <button type="submit" class="signup-modal__submit">Subscribe</button>
             </form>
             <p class="signup-modal__success" aria-live="polite"></p>
         </div>
     </div>
 
-    <script>
-        window.BREVO_SIGNUP_URL = 'https://0add9222.sibforms.com/serve/MUIFAC2gZH-fPsK2L_eN7gZsMwadCBJlfm775HoQDvorHylQxLaZy_mm9VGVW6v6jaoChcpYn0YHHHRNC2g1EtHFkRHu0BDdiEx5RQhIN5VbBWSiceWjM_b9tN8Wt39i2SQJtphHR_Wqem5S1lvtySDsEEImNOVx_fJrxlsc1L8DuxM5MHJDG5SpKX5lS3ZQD-peTiLIWfaErSwHRQ==';
-    </script>
 
     <script src="script.js"></script>
     <script type="module" src="/markets/js/home.js"></script>
