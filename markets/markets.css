@@ -1245,6 +1245,25 @@ a.quote:hover {
     font-size: 0.75rem;
 }
 
+/* A quiet prompt above the footer, pointing to /contact/. */
+.markets__feedback {
+    margin-top: 2.25rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid rgba(73, 71, 71, 0.18);
+    color: #5f5a54;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.markets__feedback a {
+    color: #333330;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+}
+
 .markets__context {
     display: grid;
     grid-template-columns: 1fr 1.2fr;

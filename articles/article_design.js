@@ -22,4 +22,14 @@ document.addEventListener('DOMContentLoaded', async function () {
     } catch (error) {
         console.error(error);
     }
+
+    // The site footer, as on the homepage, with the Feedback link.
+    if (!document.querySelector('.site-footer')) {
+        const footer = document.createElement('footer');
+        footer.className = 'site-footer';
+        footer.innerHTML = '<a href="/">Vernacch.io</a>'
+            + '<span>Independent market research and macro commentary.</span>'
+            + '<a href="/contact/">Feedback</a>';
+        document.body.appendChild(footer);
+    }
 });
