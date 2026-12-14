@@ -1,6 +1,7 @@
 // Analysis page state, held entirely in the URL (DECISIONS.md D-022), for example
 // /markets/analysis/?s=us2y,usdjpy&p=5y&f=w&t=levels (plus w= and c= for the rolling
-// correlation window and pair, only when they differ from the defaults)
+// correlation window and pair, and r= for the regression's dependent and explanatory
+// series, only when they differ from the defaults)
 // Invalid parameters fall back to defaults, and each fallback is reported.
 import { INDICATORS, getIndicator } from '../indicators.js';
 import { shiftDate } from '../data/seriesClient.js';
@@ -57,6 +58,15 @@ export function pairFor(state) {
     return state.series.length >= 2 ? state.series.slice(0, 2) : null;
 }
 
+// The regression (ROADMAP.md M3.3): y, the dependent series, is explained by x.
+// The state's own choice if both are selected; otherwise the second series explained by
+// the first (with the default series, USD/JPY returns on US 2-year yield changes).
+export function regressionFor(state) {
+    const chosen = state.regression;
+    if (chosen && chosen.every(function (id) { return state.series.indexOf(id) >= 0; })) return { y: chosen[0], x: chosen[1] };
+    return state.series.length >= 2 ? { y: state.series[1], x: state.series[0] } : null;
+}
+
 export function analysableIndicators() {
     return INDICATORS.filter(function (indicator) { return indicator.connected; });
 }
@@ -71,7 +81,7 @@ function isDate(value) {
 export function parseState(search, today) {
     const params = new URLSearchParams(search || '');
     const notices = [];
-    const state = { series: DEFAULTS.series.slice(), period: DEFAULTS.period, from: null, to: null, frequency: DEFAULTS.frequency, display: DEFAULTS.display, window: null, pair: null };
+    const state = { series: DEFAULTS.series.slice(), period: DEFAULTS.period, from: null, to: null, frequency: DEFAULTS.frequency, display: DEFAULTS.display, window: null, pair: null, regression: null };
 
     if (params.has('s')) {
         const requested = params.get('s').split(',').map(function (id) { return id.trim(); }).filter(Boolean);
@@ -120,6 +130,11 @@ export function parseState(search, today) {
         if (pair.length === 2 && pair[0] !== pair[1] && pair.every(function (id) { return state.series.indexOf(id) >= 0; })) state.pair = pair;
         else notices.push('The rolling-correlation pair must be two of the selected series; the first two are shown.');
     }
+    if (params.has('r')) {
+        const roles = params.get('r').split(',').map(function (id) { return id.trim(); });
+        if (roles.length === 2 && roles[0] !== roles[1] && roles.every(function (id) { return state.series.indexOf(id) >= 0; })) state.regression = roles;
+        else notices.push('The regression must use two different selected series; the second is shown explained by the first.');
+    }
     return { state: state, notices: notices };
 }
 
@@ -138,6 +153,8 @@ export function serializeState(state) {
     if (!window.isDefault) params.set('w', String(window.periods));
     const pair = pairFor(state);
     if (pair && state.series.length > 2 && (pair[0] !== state.series[0] || pair[1] !== state.series[1])) params.set('c', pair.join(','));
+    const roles = regressionFor(state);
+    if (roles && (roles.y !== state.series[1] || roles.x !== state.series[0])) params.set('r', roles.y + ',' + roles.x);
     return '?' + params.toString().replace(/%2C/g, ',');
 }
 

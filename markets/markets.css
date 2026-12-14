@@ -1633,6 +1633,114 @@ a.quote:hover {
     font-size: 11px;
 }
 
+/* Regression (ROADMAP.md M3.3). */
+.analysis__regression .analysis__correlation-controls {
+    max-width: 46rem;
+}
+
+.analysis__correlation-controls .analysis__swap {
+    align-self: flex-end;
+}
+
+.analysis__equation {
+    max-width: 46rem;
+    margin: 0 0 1rem;
+    color: #2f2d2d;
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+}
+
+.analysis__coefficients {
+    width: auto;
+    min-width: 28rem;
+}
+
+.analysis__coefficients td {
+    white-space: nowrap;
+}
+
+.analysis__chart--scatter,
+.analysis__chart--residuals {
+    max-width: 46rem;
+    margin-top: 1.25rem;
+}
+
+.analysis__assumptions,
+.analysis__steps {
+    max-width: 46rem;
+    padding-left: 1.2rem;
+    color: #3f3c39;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.analysis__assumptions li,
+.analysis__steps li {
+    margin-bottom: 0.45rem;
+}
+
+.analysis__steps {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.analysis__working {
+    margin-top: 1.25rem;
+}
+
+.chart__dot {
+    fill: #494747;
+    fill-opacity: 0.4;
+}
+
+.chart__fit {
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.chart__fit-label {
+    fill: #1f5f9e;
+    font-size: 11px;
+    font-weight: 700;
+    paint-order: stroke;
+    stroke: #fffdf9;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+}
+
+@media (max-width: 520px) {
+    .analysis__coefficients {
+        min-width: 0;
+        font-size: 0.74rem;
+    }
+
+    .analysis__coefficients th,
+    .analysis__coefficients td {
+        padding-left: 0.3rem;
+        padding-right: 0.3rem;
+    }
+}
+
+.chart__axis-title text {
+    fill: #5f5a54;
+    font-size: 11px;
+}
+
+.analysis__explainer ul {
+    margin: 0.4rem 0 0;
+    padding-left: 1.2rem;
+    color: #4a4746;
+    font-size: 0.9rem;
+    line-height: 1.6;
+}
+
+.analysis__learn h3 {
+    margin: 1.75rem 0 0.25rem;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.1rem;
+    font-weight: 500;
+}
+
 .analysis__learn {
     max-width: 760px;
     margin-top: 2.5rem;

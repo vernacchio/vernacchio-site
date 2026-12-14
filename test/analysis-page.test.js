@@ -11,14 +11,14 @@ const TODAY = '2026-12-09';
 describe('analysis state in the URL', () => {
     it('defaults to a weekly comparison of levels over five years', () => {
         expect(parseState('', TODAY)).toEqual({
-            state: { series: ['us2y', 'usdjpy'], period: '5y', from: null, to: null, frequency: 'weekly', display: 'levels', window: null, pair: null },
+            state: { series: ['us2y', 'usdjpy'], period: '5y', from: null, to: null, frequency: 'weekly', display: 'levels', window: null, pair: null, regression: null },
             notices: []
         });
     });
 
     it('round-trips through the query string', () => {
         const { state } = parseState('?s=us10y,usdbroad,wti&from=2020-01-01&to=2024-12-31&f=m&t=changes', TODAY);
-        expect(state).toEqual({ series: ['us10y', 'usdbroad', 'wti'], period: 'custom', from: '2020-01-01', to: '2024-12-31', frequency: 'monthly', display: 'changes', window: null, pair: null });
+        expect(state).toEqual({ series: ['us10y', 'usdbroad', 'wti'], period: 'custom', from: '2020-01-01', to: '2024-12-31', frequency: 'monthly', display: 'changes', window: null, pair: null, regression: null });
         expect(serializeState(state)).toBe('?s=us10y,usdbroad,wti&from=2020-01-01&to=2024-12-31&f=m&t=changes');
         expect(rangeFor(parseState('?p=1y', TODAY).state, TODAY)).toEqual({ from: '2025-12-09', to: TODAY });
     });
@@ -121,9 +121,9 @@ describe('analysis page', () => {
         expect(text('[data-analysis-notice]')).toMatch(/“gold” is not an available series/);
     });
 
-    it('teaches frequency, changes, rebasing and correlation, and warns against reading causation', () => {
+    it('teaches frequency, changes, rebasing, correlation and regression, and warns against reading causation', () => {
         const page = new DOMParser().parseFromString(PAGE, 'text/html');
-        expect([...page.querySelectorAll('.analysis__explainer summary')].map((node) => node.textContent)).toHaveLength(6);
-        expect(page.querySelector('.analysis__caution').textContent).toMatch(/not that one causes the other/);
+        expect([...page.querySelectorAll('.analysis__explainer summary')].map((node) => node.textContent)).toHaveLength(16);
+        expect(page.querySelector('.analysis__caution').textContent).toMatch(/not that one market causes the other/);
     });
 });

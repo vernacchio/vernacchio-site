@@ -1,5 +1,5 @@
-// The Analysis page: compare up to four series, and correlate their changes
-// (ROADMAP.md M3.1 and M3.2; DECISIONS.md D-021, D-022).
+// The Analysis page: compare up to four series, correlate their changes and regress
+// one on another (ROADMAP.md M3.1 to M3.3; DECISIONS.md D-021, D-022).
 import { resolveEndpoint } from '../dashboard.js';
 import { isoDate, SeriesClient, seriesEndpointFor } from '../data/seriesClient.js';
 import { getIndicator } from '../indicators.js';
@@ -7,7 +7,8 @@ import { MULTI_COLORS, MULTI_DASHES, observeWidth, renderMultiSeriesChart, rende
 import { clear, h } from '../ui/dom.js';
 import { formatObservationDate, formatRetrievedAt, formatValue } from '../ui/format.js';
 import { pairFromMatrix, prepareComparison, prepareCorrelation, toCsv } from './prepare.js';
-import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, serializeState, WINDOWS, windowFor } from './state.js';
+import { renderRegression } from './regression-view.js';
+import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, regressionFor, serializeState, WINDOWS, windowFor } from './state.js';
 
 const FREQUENCY_TEXT = Object.freeze({
     daily: 'daily observations',
@@ -308,7 +309,18 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
             download
         ]));
 
-        if (series.length >= 2) renderCorrelation(series);
+        if (series.length >= 2) {
+            renderCorrelation(series);
+            const roles = regressionFor(Object.assign({}, state, { series: series.map(function (item) { return item.indicator.id; }) }));
+            observers = observers.concat(renderRegression(output, series, {
+                frequency: state.frequency,
+                roles: roles,
+                onRoles: function (chosen) { update({ regression: chosen }); }
+            }));
+        } else {
+            output.appendChild(h('p', { className: 'analysis__message', dataset: { analysisSecondSeries: '' }, text:
+                'Choose a second series to see how their changes are correlated, and to fit a regression of one on the other.' }));
+        }
     }
 
     // Correlation of changes (ROADMAP.md M3.2). Always on changes, whatever the charts above show.

@@ -619,6 +619,171 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
     });
 }
 
+// Scatter of paired changes with a fitted straight line (Analysis page, M3.3).
+// points: [{ key, x, y }] in time order; xMeta, yMeta: { unit, decimals } for the axes;
+// xLabel, yLabel: axis titles; line: { intercept, slope }, drawn only across the
+// observed range of x (no extrapolation); summary: the accessible description;
+// describePoint(point, index): [{ label, value }] rows for the tooltip.
+export function renderScatterChart(container, { points, xMeta, yMeta, xLabel, yLabel, line, lineLabel, summary, describePoint }) {
+    clearChart(container);
+    if (points.length < 3) {
+        const empty = document.createElement('p');
+        empty.className = 'chart__empty';
+        empty.textContent = 'Not enough observations to draw a scatter plot.';
+        container.appendChild(empty);
+        return;
+    }
+    const width = Math.max(280, Math.round(container.clientWidth || 640));
+    const size = { width: width, height: width < 520 ? 300 : 360 };
+    const margin = { top: 26, right: 16, bottom: 46, left: 52 };
+    const xs = points.map(function (point) { return point.x; });
+    const ys = points.map(function (point) { return point.y; });
+    const minX = Math.min.apply(null, xs);
+    const maxX = Math.max.apply(null, xs);
+    const xTicks = niceTicks(minX, maxX, width < 520 ? 5 : 7);
+    const yTicks = niceTicks(Math.min.apply(null, ys), Math.max.apply(null, ys), 6);
+    const x = scale(xTicks[0], xTicks[xTicks.length - 1], margin.left, size.width - margin.right);
+    const y = scale(yTicks[0], yTicks[yTicks.length - 1], size.height - margin.bottom, margin.top);
+
+    const svg = svgElement('svg', {
+        class: 'chart__svg chart__svg--scatter',
+        viewBox: '0 0 ' + size.width + ' ' + size.height,
+        width: size.width,
+        height: size.height,
+        role: 'img',
+        tabindex: 0
+    });
+    svg.setAttribute('aria-label', summary + ' Use the left and right arrow keys to read individual periods in date order.');
+
+    drawYAxis(svg, yTicks, y, yMeta, margin, size.width);
+    const xDecimals = stepDecimals(xTicks);
+    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
+    xTicks.forEach(function (tick) {
+        const position = x(tick);
+        xAxis.appendChild(svgElement('line', {
+            x1: position, x2: position, y1: margin.top, y2: size.height - margin.bottom, class: 'chart__grid'
+        }));
+        const label = svgElement('text', { x: position, y: size.height - margin.bottom + 16, 'text-anchor': 'middle' });
+        label.textContent = axisLabel(xMeta, tick, xDecimals);
+        xAxis.appendChild(label);
+    });
+    svg.appendChild(xAxis);
+    if (xTicks[0] < 0 && xTicks[xTicks.length - 1] > 0) {
+        svg.appendChild(svgElement('line', { x1: x(0), x2: x(0), y1: margin.top, y2: size.height - margin.bottom, class: 'chart__zero' }));
+    }
+    if (yTicks[0] < 0 && yTicks[yTicks.length - 1] > 0) {
+        svg.appendChild(svgElement('line', { x1: margin.left, x2: size.width - margin.right, y1: y(0), y2: y(0), class: 'chart__zero' }));
+    }
+
+    const titles = svgElement('g', { class: 'chart__axis-title' });
+    const yTitle = svgElement('text', { x: 4, y: 12, 'text-anchor': 'start' });
+    yTitle.textContent = '↑ ' + yLabel;
+    const xTitle = svgElement('text', { x: size.width - margin.right, y: size.height - 6, 'text-anchor': 'end' });
+    xTitle.textContent = xLabel + ' →';
+    titles.appendChild(yTitle);
+    titles.appendChild(xTitle);
+    svg.appendChild(titles);
+
+    const dots = svgElement('g', { class: 'chart__dots' });
+    points.forEach(function (point) {
+        dots.appendChild(svgElement('circle', { cx: x(point.x).toFixed(1), cy: y(point.y).toFixed(1), r: 3, class: 'chart__dot' }));
+    });
+    svg.appendChild(dots);
+
+    if (line) {
+        const x1 = x(minX);
+        const x2 = x(maxX);
+        const y1 = y(line.intercept + line.slope * minX);
+        const y2 = y(line.intercept + line.slope * maxX);
+        svg.appendChild(svgElement('line', { x1: x1, x2: x2, y1: y1, y2: y2, class: 'chart__fit', stroke: SERIES_COLORS[0] }));
+        if (lineLabel) {
+            const label = svgElement('text', {
+                x: x2, y: Math.max(margin.top + 10, Math.min(size.height - margin.bottom - 6, y2 + (line.slope >= 0 ? -8 : 16))),
+                'text-anchor': 'end', class: 'chart__fit-label'
+            });
+            label.textContent = lineLabel;
+            svg.appendChild(label);
+        }
+    }
+
+    const marker = svgElement('circle', { r: 5, class: 'chart__marker', fill: SERIES_COLORS[0], visibility: 'hidden' });
+    svg.appendChild(marker);
+    const overlay = svgElement('rect', {
+        x: margin.left,
+        y: margin.top,
+        width: size.width - margin.left - margin.right,
+        height: size.height - margin.top - margin.bottom,
+        class: 'chart__overlay'
+    });
+    svg.appendChild(overlay);
+    container.appendChild(svg);
+    const tooltip = createTooltip(container);
+
+    let active = null;
+    const show = function (index) {
+        active = index;
+        const point = points[index];
+        const px = x(point.x);
+        const py = y(point.y);
+        marker.setAttribute('cx', px);
+        marker.setAttribute('cy', py);
+        marker.setAttribute('visibility', 'visible');
+        tooltip.textContent = '';
+        const date = document.createElement('span');
+        date.className = 'chart__tooltip-date';
+        date.textContent = formatObservationDate(point.key);
+        tooltip.appendChild(date);
+        (describePoint ? describePoint(point, index) : []).forEach(function (item) {
+            const row = document.createElement('span');
+            row.className = 'chart__tooltip-row';
+            const label = document.createElement('span');
+            label.textContent = item.label;
+            const value = document.createElement('strong');
+            value.textContent = item.value;
+            row.appendChild(label);
+            row.appendChild(value);
+            tooltip.appendChild(row);
+        });
+        placeTooltip(tooltip, px, py, size.width);
+    };
+    const hide = function () {
+        active = null;
+        marker.setAttribute('visibility', 'hidden');
+        tooltip.hidden = true;
+    };
+    // The nearest point on screen, if within reach of the pointer.
+    const fromPointer = function (event) {
+        const bounds = svg.getBoundingClientRect();
+        const ratio = bounds.width ? size.width / bounds.width : 1;
+        const pointerX = (event.clientX - bounds.left) * ratio;
+        const pointerY = (event.clientY - bounds.top) * ratio;
+        let best = -1;
+        let bestDistance = 24 * 24;
+        points.forEach(function (point, index) {
+            const dx = x(point.x) - pointerX;
+            const dy = y(point.y) - pointerY;
+            const distance = dx * dx + dy * dy;
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = index;
+            }
+        });
+        if (best >= 0) show(best); else hide();
+    };
+    overlay.addEventListener('pointermove', fromPointer);
+    overlay.addEventListener('pointerdown', fromPointer);
+    overlay.addEventListener('pointerleave', hide);
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home' && event.key !== 'End') return;
+        event.preventDefault();
+        if (event.key === 'Home') return show(0);
+        if (event.key === 'End') return show(points.length - 1);
+        const start = active === null ? points.length - 1 : active;
+        show(Math.max(0, Math.min(points.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))));
+    });
+}
+
 // Re-renders a chart when its container changes width (debounced to animation frames).
 export function observeWidth(container, render) {
     if (typeof ResizeObserver !== 'function') return function () {};

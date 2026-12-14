@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Compare market series side by side: Treasury yields, spreads, FX, the dollar and oil, aligned on common dates, as levels or changes." />
+    <meta name="description" content="Compare market series side by side, correlate their changes and fit a regression: Treasury yields, spreads, FX, the dollar and oil, with every step explained." />
     <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
     <title>Analysis – Vernacch.io Markets</title>
     <link rel="stylesheet" href="/css/styles.css" />
@@ -46,11 +46,12 @@
     <main class="markets analysis">
         <section class="analysis__intro" aria-labelledby="analysis-title">
             <p class="markets__eyebrow"><a href="/markets/">Markets</a> · Analysis</p>
-            <h1 id="analysis-title">Compare and correlate markets</h1>
+            <h1 id="analysis-title">Compare, correlate and regress markets</h1>
             <p class="analysis__lead">
-                Put up to four series side by side on common dates, as levels or as changes, and see how their changes
-                have moved together. Every figure is an end-of-day observation from FRED; nothing is filled in or
-                smoothed. Regression comes next.
+                Put up to four series side by side on common dates, as levels or as changes, see how their changes
+                have moved together, and fit a regression of one on another. Every figure is an end-of-day observation
+                from FRED; nothing is filled in or smoothed. The notes at the foot of the page explain each method
+                step by step.
             </p>
         </section>
 
@@ -102,7 +103,7 @@
                 <p><strong>A worked example.</strong> Five weekly changes in a yield, in basis points: +4, −2, +6, 0, −3 (average +1). Five weekly returns of a currency, in per cent: +0.3, −0.1, +0.2, +0.1, −0.4 (average +0.02). The deviations are 3, −3, 5, −1, −4 and 0.28, −0.12, 0.18, 0.08, −0.42. Their products sum to 3.70; the squared deviations sum to 60 and 0.308. So r = 3.70 / √(60 × 0.308) = 3.70 / 4.30 ≈ 0.86. The units cancel, which is why a yield in basis points and a currency in per cent can be correlated directly.</p>
                 <p><strong>Reading the output.</strong> The page shows r with its sample: the number of changes (N), the period, and a 95% interval. The interval reflects sampling uncertainty: with 50 weekly changes an r of 0.30 is consistent with values from about 0.02 to 0.53, so small samples say little. r² is the share of the variation in one series that a straight line through the other accounts for; an r of 0.5 leaves three quarters unexplained.</p>
                 <p><strong>Assumptions and limits.</strong> r only captures straight-line relationships and is sensitive to a few extreme periods. The interval assumes independent observations and roughly normal changes; market changes have fat tails and volatility that clusters, so treat it as approximate. Most importantly, correlation is not causation: a correlation between US yields and USD/JPY does not show that one moves the other. Both can respond to the same news, such as a shift in expected Federal Reserve policy, and other factors (risk appetite, positioning, capital flows, Japanese policy) matter too. A correlation is also not a forecast: it describes the sample, and relationships between markets change.</p>
-                <p><strong>How professionals build on it.</strong> Desks watch rolling and exponentially weighted correlations, compare them across market regimes, and use rank-based measures that are less sensitive to outliers. Regression (next on this page) goes a step further by estimating how much one series has moved, on average, per unit move in another.</p>
+                <p><strong>How professionals build on it.</strong> Desks watch rolling and exponentially weighted correlations, compare them across market regimes, and use rank-based measures that are less sensitive to outliers. Regression (below) goes a step further by estimating how much one series has moved, on average, per unit move in another.</p>
             </details>
 
             <details class="analysis__explainer">
@@ -120,9 +121,108 @@
                 <p><strong>By calendar year.</strong> The table splits the same pair into years, each with its own r, interval and N, so you can see whether a full-sample number is driven by one unusual year. Results that change sign from year to year are a warning against relying on the full-sample figure.</p>
             </details>
 
+            <h3>Regression, step by step</h3>
+
+            <details class="analysis__explainer">
+                <summary>Regression: what it asks, and which variable is which</summary>
+                <p><strong>The question.</strong> Correlation says whether two markets tend to move together. Regression asks <em>by how much</em>: when one series has moved by one unit more than usual, how much has the other moved, on average? For example, in weeks when the US 2-year yield rose 10 basis points more, how much higher was the USD/JPY return?</p>
+                <p><strong>Who uses it, and why.</strong> Every Markets desk. Rates desks estimate how much one bond’s yield moves per basis point in another, to size hedges. FX desks estimate how currencies respond to moves in interest rates. Equity desks estimate a stock’s beta, its sensitivity to the market. Cross-asset strategists use it to ask which drivers have mattered, and how much.</p>
+                <p><strong>Which variable is which.</strong> The <em>dependent</em> variable, y, is the one being explained. The <em>explanatory</em> variable, x, is the one doing the explaining. On this page both are changes over the same period: basis-point changes for yields and spreads, percentage returns for prices. Choosing which is y is a choice about the question, and it changes the answer: the regression of y on x is a different line from the regression of x on y. The “Swap y and x” button shows this.</p>
+                <p><strong>Association, causation and prediction.</strong> These are three different things. A regression on this page measures <em>association</em>: how y and x moved together in this sample. It does not show <em>causation</em>, that x moves y, because both may respond to the same news. And it is not a <em>prediction</em>: x and y are measured over the same week, so knowing the slope does not tell you what y will do next week.</p>
+                <p><strong>Going further.</strong> With more than one explanatory variable, multiple regression estimates each one’s association holding the others fixed. It comes later on this site.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>OLS: fitting the line by minimising squared residuals</summary>
+                <p><strong>The question.</strong> Many straight lines could be drawn through a cloud of points. Which one is “best”?</p>
+                <p><strong>The idea.</strong> A line y = α + β·x gives, for every period, a <em>fitted value</em> ŷ (say “y-hat”): what the line says y should have been, given x. The gap between what happened and the line is the <em>residual</em>, e = y − ŷ. Ordinary least squares (OLS) chooses the α and β that make the residuals, squared and added up, as small as possible. Squaring stops positive and negative misses cancelling out, and it penalises one large miss more than several small ones.</p>
+                <p><strong>The formulas.</strong> Minimising the sum of squared residuals gives:</p>
+                <p class="analysis__formula">β = Σ (x − x̄)(y − ȳ) / Σ (x − x̄)² &nbsp;&nbsp;and&nbsp;&nbsp; α = ȳ − β·x̄</p>
+                <p>Here x and y are each period’s values; x̄ and ȳ (“x-bar”, “y-bar”) are their averages over the sample; Σ means “add up over every period”. The top of β, written S<sub>xy</sub>, is the same sum of products used for correlation; the bottom, S<sub>xx</sub>, measures how much x varied. The second formula means the line always passes through the point of averages (x̄, ȳ).</p>
+                <p><strong>A worked example.</strong> Take the same five weeks as in the correlation note. x, the change in a yield: +4, −2, +6, 0, −3 bp (average +1). y, a currency’s return: +0.3, −0.1, +0.2, +0.1, −0.4% (average +0.02). The products of deviations add up to S<sub>xy</sub> = 3.70 and the squared x-deviations to S<sub>xx</sub> = 60. So β = 3.70 / 60 = 0.0617, and α = 0.02 − 0.0617 × 1 = −0.0417. The fitted values are 0.205, −0.165, 0.328, −0.042 and −0.227%; the residuals are +0.095, +0.065, −0.128, +0.142 and −0.173%. They add up to zero, as OLS residuals always do when the line has an intercept.</p>
+                <p><strong>On real data.</strong> Open “The calculation, step by step, on this sample” in the regression section above: it repeats exactly these steps on the selected series, and the download lets you check every figure in a spreadsheet.</p>
+                <p><strong>Limits.</strong> Because misses are squared, a few extreme weeks can pull the line a long way. OLS also fits a straight line whether or not the relationship is straight.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Slope and intercept: reading the coefficients</summary>
+                <p><strong>The slope, β.</strong> The average difference in y per one-unit difference in x, in y’s units per x’s units. In the worked example β = 0.0617 per cent per basis point: weeks in which the yield rose 10 bp more saw the currency return, on average, about 0.62 percentage points more. The page scales the slope this way, per 10 bp for yields and per 1 percentage point for prices, because a 1 bp move is small.</p>
+                <p><strong>How it relates to correlation.</strong> β = r × (s<sub>y</sub> / s<sub>x</sub>), where r is the correlation and s<sub>y</sub> and s<sub>x</sub> are the standard deviations of y and x. Correlation has no units and is the same whichever way round; the slope carries the units and depends on which series is y. The slope of y on x and the slope of x on y multiply to r², not to 1, which is why swapping them does not simply invert the answer.</p>
+                <p><strong>The intercept, α.</strong> The fitted y when x is zero: here, the average currency return in a week when the yield did not move. For changes it is usually close to zero and of little interest. For levels it can be meaningful, but levels bring other problems (see “Why correlate changes, not levels”).</p>
+                <p><strong>Quotation conventions.</strong> USD/JPY is yen per dollar, so a rise means a stronger dollar; EUR/USD and GBP/USD are dollars per euro and per pound, so a rise means a weaker dollar. Turning a quote over reverses the sign of its returns, and so the sign of β, without changing the underlying relationship. Always check which way a pair is quoted before reading a sign.</p>
+                <p><strong>Limits.</strong> β is an estimate from one sample, not a fixed law. The same pair over a different period can give a different slope, or the opposite sign.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Residuals: what the line leaves out</summary>
+                <p><strong>The idea.</strong> Each residual is the part of y the line did not account for: the influence of everything else, plus noise. The residual chart shows them in date order.</p>
+                <p><strong>The residual standard error.</strong> A typical size of a miss, s = √( Σ e² / (N − 2) ). In the worked example the squared residuals add up to 0.0798, so s = √(0.0798 / 3) = 0.163 percentage points. Dividing by N − 2 rather than N corrects for the two coefficients having been fitted to the same data (see “Sample size and degrees of freedom”).</p>
+                <p><strong>Reading the residual chart.</strong> If the model’s assumptions hold, the residuals should look like noise around zero: no long runs on one side, and a similar spread throughout. Runs above or below zero suggest the relationship shifted, or that the misses are autocorrelated. A spread that widens and narrows (calm months, then turbulent ones) means the error variance is not constant. Both make the standard errors less reliable.</p>
+                <p><strong>Going further.</strong> Professionals plot residuals against x and against time, test them formally, and study the largest ones: a big residual is often a week when something else, such as a central-bank surprise, dominated.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>R²: how much of the variation the line accounts for</summary>
+                <p><strong>The question.</strong> How much of the ups and downs in y does the line account for?</p>
+                <p><strong>The calculation.</strong> The total variation in y is TSS = Σ (y − ȳ)², the total sum of squares. The part left unexplained is RSS = Σ e², the residual sum of squares. R² = 1 − RSS / TSS. In the worked example TSS = 0.308 and RSS = 0.0798, so R² = 1 − 0.0798 / 0.308 = 0.74. With a single explanatory variable, R² is the square of the correlation: 0.86² ≈ 0.74.</p>
+                <p><strong>Reading it.</strong> R² runs from 0 (the line explains nothing) to 1 (every point is on the line). For week-to-week changes in markets, values well below 0.5 are normal: many influences move a currency in any given week.</p>
+                <p><strong>Limits.</strong> A high R² does not make a model causal, economically meaningful or useful for forecasting. Regressions of one trending level on another often show a high R² for two unrelated series. A low R² does not mean the slope is zero, only that x leaves most of y unexplained.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Standard errors and confidence intervals</summary>
+                <p><strong>The question.</strong> How precisely does this sample pin down the slope? A different sample of weeks from the same markets would give a somewhat different β. The standard error measures how much it would typically vary.</p>
+                <p><strong>The formulas.</strong> SE(β) = s / √S<sub>xx</sub> and SE(α) = s × √( 1/N + x̄² / S<sub>xx</sub> ), where s is the residual standard error, S<sub>xx</sub> = Σ (x − x̄)² and N is the number of observations. Noisier residuals (larger s) mean a less precise slope. More observations, or more spread in x (larger S<sub>xx</sub>), mean a more precise one.</p>
+                <p><strong>A worked example.</strong> SE(β) = 0.163 / √60 = 0.163 / 7.75 = 0.0211. SE(α) = 0.163 × √(1/5 + 1/60) = 0.0759.</p>
+                <p><strong>The 95% interval.</strong> β ± t* × SE(β), where t* is a critical value from the t distribution (see “Sample size and degrees of freedom”). With 3 degrees of freedom t* = 3.18, so the interval is 0.0617 ± 3.18 × 0.0211, from −0.005 to 0.129. It includes zero.</p>
+                <p><strong>Reading it.</strong> The interval is a range of slopes consistent with the data. Strictly, if the assumptions hold, intervals built this way contain the true slope in 95% of samples; it is not a 95% probability that this particular interval contains it. A wide interval is an honest statement that the data are not precise.</p>
+                <p><strong>Limits.</strong> These are conventional OLS standard errors. They assume errors with constant variance that are uncorrelated over time, which market data often violate. When they fail, the standard errors are usually too small and the intervals too narrow.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>t-statistics and p-values</summary>
+                <p><strong>The question.</strong> Could a slope this large have appeared by chance even if, in truth, x and y had no linear relationship (β = 0)?</p>
+                <p><strong>The t-statistic.</strong> t = β / SE(β): how many standard errors the estimate is from zero. In the worked example t = 0.0617 / 0.0211 = 2.93.</p>
+                <p><strong>The p-value.</strong> If the true slope were zero and the assumptions held, the p-value is the probability of an estimate at least this far from zero, in either direction. It comes from the t distribution with N − 2 degrees of freedom. For t = 2.93 with 3 degrees of freedom, p = 0.061.</p>
+                <p><strong>Reading it.</strong> The five weeks had a correlation of 0.86, yet p is above the conventional 5% threshold and the interval includes zero: with only five observations even a close fit is weak evidence. A small p-value says the data would be unusual if the slope were zero. It does not say how large or important the slope is, the probability that the slope is zero, or that x causes y.</p>
+                <p><strong>Limits.</strong> The 5% threshold is a convention, not a law. Testing many pairs and reporting the one with the smallest p-value will find “relationships” that are pure chance. Market relationships also shift, so a small p-value in one period says little about the next. The page therefore shows the p-value alongside the estimate, its interval and its sample, and never as a verdict.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Sample size and degrees of freedom</summary>
+                <p><strong>N</strong> is the number of paired changes used. <strong>Degrees of freedom</strong>, N − 2, is the number of independent pieces of information left once the two coefficients have been estimated: the residuals must add up to zero and be uncorrelated with x, which uses up two.</p>
+                <p><strong>Why it matters.</strong> With few degrees of freedom the t distribution has fatter tails than the normal distribution, so a larger t is needed for the same p-value, and intervals are wider. The 95% critical value t* is 3.18 with 3 degrees of freedom, 2.23 with 10, 2.04 with 30 and 1.98 with 100, approaching 1.96 as the sample grows.</p>
+                <p><strong>More data.</strong> Standard errors shrink roughly with the square root of N: four times as many observations roughly halves them. Daily data give more observations than weekly, but with more timing noise. A longer period gives more observations, but may span different market regimes in which the relationship was not the same.</p>
+                <p><strong>Limits.</strong> If the errors are autocorrelated, each new observation adds less information than it seems, and the effective sample is smaller than N.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>The assumptions behind the standard errors, and when they fail</summary>
+                <p><strong>What OLS inference assumes.</strong></p>
+                <ul>
+                    <li><strong>Linearity:</strong> on average, y moves in a straight line with x.</li>
+                    <li><strong>Exogeneity:</strong> x is unrelated to whatever is left in the error. This is what makes β an estimate of the effect of x. When a common driver moves both x and y, β mixes the two.</li>
+                    <li><strong>Constant variance (homoskedasticity):</strong> the errors are equally spread at all times and for all values of x.</li>
+                    <li><strong>Uncorrelated errors:</strong> one period’s error says nothing about the next.</li>
+                    <li>In small samples, roughly <strong>normal errors</strong>, for the t distribution to be exact.</li>
+                </ul>
+                <p><strong>When they fail in markets.</strong> Volatility clusters, so calm and turbulent periods have very different spreads of residuals. Overlapping data, such as monthly changes sampled every week, make errors autocorrelated by construction; this page uses non-overlapping changes to avoid that. Relationships shift between regimes, and a few extreme weeks can dominate the fit. Common drivers, such as expected central-bank policy, break exogeneity.</p>
+                <p><strong>What the page checks.</strong> The regression section reports the lag-1 autocorrelation of the residuals against the range expected by chance, and shows the residual chart for changes in variance. It does not correct the standard errors yet; treat the intervals and p-values as approximate.</p>
+                <p><strong>How professionals build on it.</strong> Heteroskedasticity- and autocorrelation-consistent (Newey–West) standard errors, rolling regressions to see how the slope changes, multiple regression to control for other drivers, and event studies or other designs to get closer to causal effects. Robust standard errors and rolling regressions are planned for a later update.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Applying it: interest rates and currencies</summary>
+                <p><strong>The question.</strong> How has a currency responded to changes in interest rates? Higher US short-term yields, relative to those abroad, make dollar deposits and bonds more attractive, so the dollar often strengthens when US yields rise. That is why the default regression on this page explains the weekly return of USD/JPY with the weekly change in the US 2-year Treasury yield, which moves closely with expected Federal Reserve policy.</p>
+                <p><strong>Reading it.</strong> A positive slope means weeks in which the US 2-year yield rose more were, on average, weeks in which USD/JPY rose more: a stronger dollar against the yen. The R² shows how much of the weekly movement in the currency this one variable accounts for, which is usually far from all of it.</p>
+                <p><strong>What the model leaves out.</strong> A currency is not driven by one interest rate. Japanese yields and Bank of Japan policy, relative growth expectations, risk premia, investor positioning, capital flows, market liquidity and geopolitical events all matter. Some move together with US yields, which is why the slope is an association and not a causal effect. Rate-differential models use the gap between two countries’ yields rather than one country’s yield.</p>
+                <p><strong>Next.</strong> A regression of GBP/USD on the gap between US and UK 2-year yields is planned once a free, licensed source of daily UK government bond yields is connected.</p>
+            </details>
+
             <p class="analysis__caution">
-                A chart of two lines moving together shows co-movement in this sample, not that one causes the other.
-                Relationships between markets change over time, and a pattern in the past is not a forecast.
+                A chart of two lines moving together, a correlation or a regression slope shows co-movement in this
+                sample, not that one market causes the other. Relationships between markets change over time, and a
+                pattern in the past is not a forecast.
             </p>
         </section>
 

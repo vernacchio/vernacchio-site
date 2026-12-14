@@ -2,6 +2,7 @@
 // Pure: no DOM and no network. Every number shown comes from an aligned observation.
 import { alignSeries, FREQUENCIES, resample } from '../analytics/align.js';
 import { correlationByYear, fisherInterval, pairChanges, pearson, rollingCorrelation } from '../analytics/correlation.js';
+import { ols } from '../analytics/regression.js';
 import { changesFor, rebase, seriesKind } from '../analytics/transforms.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -173,4 +174,39 @@ export function pairFromMatrix(prepared, idA, idB) {
     return prepared.pairs.find(function (item) {
         return (item.a.id === idA && item.b.id === idB) || (item.a.id === idB && item.b.id === idA);
     }) || null;
+}
+
+// What a series' change is measured in: basis points for yields and spreads, per cent for prices.
+export function changeMeasure(indicator) {
+    return seriesKind(indicator.unit) === 'rate'
+        ? { unit: 'bp', noun: 'change', meta: { unit: 'basis-points', decimals: 1 } }
+        : { unit: '%', noun: 'return', meta: { unit: 'percent', decimals: 2 } };
+}
+
+// Simple regression of one series' changes on another's (ROADMAP.md M3.3). The pair is
+// aligned on its own, exactly as for its correlation, so N and the sample match.
+// series: as for prepareComparison; y, x: indicator ids (y is explained by x).
+export function prepareRegression(series, { frequency, y, x }) {
+    const ySeries = series.find(function (item) { return item.indicator.id === y; });
+    const xSeries = series.find(function (item) { return item.indicator.id === x; });
+    if (!ySeries || !xSeries || y === x) return null;
+    const changes = pairChanges(
+        { points: xSeries.points, unit: xSeries.indicator.unit },
+        { points: ySeries.points, unit: ySeries.indicator.unit },
+        frequency
+    );
+    return {
+        frequency: FREQUENCIES[frequency],
+        y: ySeries.indicator,
+        x: xSeries.indicator,
+        yMeasure: changeMeasure(ySeries.indicator),
+        xMeasure: changeMeasure(xSeries.indicator),
+        keys: changes.keys,
+        xValues: changes.x,
+        yValues: changes.y,
+        firstKey: changes.firstKey,
+        lastKey: changes.lastKey,
+        model: ols(changes.x, changes.y),
+        r: pearson(changes.x, changes.y)
+    };
 }
