@@ -1,11 +1,13 @@
-"""Reference values for markets/js/analytics (ROADMAP.md M3.1, DECISIONS.md D-021).
+"""Reference values for markets/js/analytics (ROADMAP.md M3.1 and M3.2, DECISIONS.md D-021).
 
 Computed independently with pandas and numpy, not by porting the JavaScript:
 - resampling uses pandas groupby on calendar periods (weeks Monday-Sunday, months);
 - alignment is a pandas inner join;
-- changes and returns use pandas diff / pct_change and numpy log.
+- changes and returns use pandas diff / pct_change and numpy log;
+- correlation uses scipy.stats.pearsonr (r and its Fisher-z 95% interval), pandas
+  rolling().corr() and a pandas groupby by calendar year.
 
-Run (development only, from a venv with numpy and pandas; the venv is not committed):
+Run (development only, from a venv with numpy, pandas and scipy; the venv is not committed):
     python gen_fixtures.py > analytics-reference.json
 The synthetic inputs are deterministic (fixed seed) and include gaps, holidays and
 a missing day in one series only, so alignment has something to drop.
@@ -15,6 +17,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 rng = np.random.default_rng(20261209)
 days = pd.bdate_range("2025-01-02", "2025-12-31")
@@ -70,5 +73,40 @@ for frequency in ("daily", "weekly", "monthly"):
         "priceRebased": (joined["value_price"] / joined["value_price"].iloc[0] * 100).tolist(),
     }
 
-out["generator"] = {"numpy": np.__version__, "pandas": pd.__version__}
+# M3.2 correlation.
+def pearson_with_interval(x, y):
+    result = stats.pearsonr(x, y)
+    interval = result.confidence_interval(confidence_level=0.95)  # Fisher z by default
+    return {"r": float(result.statistic), "lower": float(interval.low), "upper": float(interval.high), "n": len(x)}
+
+
+# A correlated pair of weekly changes across three calendar years (true rho = 0.6),
+# with the relationship weakening in the final year, so sub-periods differ.
+weeks = pd.date_range("2023-01-06", "2025-12-26", freq="W-FRI")
+z1 = rng.normal(size=len(weeks))
+z2 = rng.normal(size=len(weeks))
+rho = np.where(weeks.year < 2025, 0.6, 0.1)
+cx = pd.Series(z1 * 5.0, index=weeks)  # e.g. bp changes
+cy = pd.Series((rho * z1 + np.sqrt(1 - rho ** 2) * z2) * 0.8, index=weeks)  # e.g. % returns
+window = 26
+rolling = cx.rolling(window).corr(cy).dropna()
+by_year = []
+for year, group in pd.DataFrame({"x": cx, "y": cy}).groupby(cx.index.year):
+    by_year.append({"year": str(year), **pearson_with_interval(group["x"].to_numpy(), group["y"].to_numpy())})
+
+weekly = out["frequencies"]["weekly"]
+out["correlation"] = {
+    "keys": [k.strftime("%Y-%m-%d") for k in weeks],
+    "x": cx.tolist(),
+    "y": cy.tolist(),
+    "full": pearson_with_interval(cx.to_numpy(), cy.to_numpy()),
+    "window": window,
+    "rolling": {"keys": [k.strftime("%Y-%m-%d") for k in rolling.index], "r": rolling.tolist()},
+    "byYear": by_year,
+    # The pipeline pair: weekly bp changes in the rate against % returns of the price.
+    "pipelineWeekly": pearson_with_interval(np.array(weekly["rateChangesBp"]), np.array(weekly["pricePercentReturns"])),
+    "pipelineWeeklyLevels": float(np.corrcoef(weekly["rate"], weekly["price"])[0, 1]),
+}
+
+out["generator"] = {"numpy": np.__version__, "pandas": pd.__version__, "scipy": __import__("scipy").__version__}
 json.dump(out, sys.stdout, indent=1)
