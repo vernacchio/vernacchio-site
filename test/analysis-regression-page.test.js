@@ -422,6 +422,7 @@ describe('regression teaching notes', () => {
         expect(note('t-p')).toContain('=T.DIST.2T(ABS(t), df)');
         expect(note('t-p')).toContain('returns ' + round(worked.pSlope, 3));
         expect(note('t-p')).toMatch(/not the probability that the null hypothesis is true/);
+        expect(note('intervals')).toMatch(/Fisher transformation.*can disagree/);
         expect(note('intervals')).toContain('=T.INV.2T(0.05, df)');
         expect(note('intervals')).toContain('= ' + round(worked.tCritical, 2));
         expect(note('intervals')).toContain('from ' + round(worked.ciSlope[0], 3) + ' to ' + round(worked.ciSlope[1], 3));

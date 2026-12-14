@@ -285,7 +285,7 @@
                         </tbody>
                     </table>
                 </div>
-                <p><strong>Reading it.</strong> If the assumptions hold, intervals built this way contain the true slope in 95% of samples; it is not a 95% probability that this particular interval contains it. A wide interval is an honest statement that the data are not precise. To check a whole regression at once, <code>=LINEST(y range, x range, TRUE, TRUE)</code> in Excel or Google Sheets returns the slope, the intercept, their standard errors, R² and the residual standard error.</p>
+                <p><strong>Reading it.</strong> If the assumptions hold, intervals built this way contain the true slope in 95% of samples; it is not a 95% probability that this particular interval contains it. A wide interval is an honest statement that the data are not precise. The correlation section’s interval for r uses a different, approximate method (the Fisher transformation), so for a result near the 5% line the two can disagree: the slope’s interval may exclude zero while r’s just includes it, or the reverse. For the narrow question “could the relationship be zero?”, the slope’s t-test is the exact one under these assumptions, and it gives the same t and p as a test of r. To check a whole regression at once, <code>=LINEST(y range, x range, TRUE, TRUE)</code> in Excel or Google Sheets returns the slope, the intercept, their standard errors, R² and the residual standard error.</p>
                 <p class="analysis__back"><a href="#regression-title" data-back-to-results hidden>↑ Back to the regression results</a></p>
             </details>
 
