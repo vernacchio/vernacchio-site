@@ -1,13 +1,16 @@
-"""Reference values for markets/js/analytics (ROADMAP.md M3.1 and M3.2, DECISIONS.md D-021).
+"""Reference values for markets/js/analytics (ROADMAP.md M3.1 to M3.3, DECISIONS.md D-021).
 
 Computed independently with pandas and numpy, not by porting the JavaScript:
 - resampling uses pandas groupby on calendar periods (weeks Monday-Sunday, months);
 - alignment is a pandas inner join;
 - changes and returns use pandas diff / pct_change and numpy log;
 - correlation uses scipy.stats.pearsonr (r and its Fisher-z 95% interval), pandas
-  rolling().corr() and a pandas groupby by calendar year.
+  rolling().corr() and a pandas groupby by calendar year;
+- simple regression uses statsmodels OLS (conventional, non-robust standard errors),
+  statsmodels acf for the lag-1 autocorrelation of the residuals, and scipy.stats.t
+  for the Student t distribution.
 
-Run (development only, from a venv with numpy, pandas and scipy; the venv is not committed):
+Run (development only, from a venv with numpy, pandas, scipy and statsmodels; the venv is not committed):
     python gen_fixtures.py > analytics-reference.json
 The synthetic inputs are deterministic (fixed seed) and include gaps, holidays and
 a missing day in one series only, so alignment has something to drop.
@@ -17,7 +20,10 @@ import sys
 
 import numpy as np
 import pandas as pd
+import statsmodels
+import statsmodels.api as sm
 from scipy import stats
+from statsmodels.tsa.stattools import acf
 
 rng = np.random.default_rng(20261209)
 days = pd.bdate_range("2025-01-02", "2025-12-31")
@@ -108,5 +114,73 @@ out["correlation"] = {
     "pipelineWeeklyLevels": float(np.corrcoef(weekly["rate"], weekly["price"])[0, 1]),
 }
 
-out["generator"] = {"numpy": np.__version__, "pandas": pd.__version__, "scipy": __import__("scipy").__version__}
+
+# M3.3 simple linear regression: y = alpha + beta * x + error, by OLS.
+def ols_reference(x, y):
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    fit = sm.OLS(y, sm.add_constant(x)).fit()
+    ci = fit.conf_int(alpha=0.05)
+    return {
+        "x": x.tolist(),
+        "y": y.tolist(),
+        "n": int(fit.nobs),
+        "df": float(fit.df_resid),
+        "intercept": float(fit.params[0]),
+        "slope": float(fit.params[1]),
+        "seIntercept": float(fit.bse[0]),
+        "seSlope": float(fit.bse[1]),
+        "tIntercept": float(fit.tvalues[0]),
+        "tSlope": float(fit.tvalues[1]),
+        "pIntercept": float(fit.pvalues[0]),
+        "pSlope": float(fit.pvalues[1]),
+        "ciIntercept": [float(ci[0][0]), float(ci[0][1])],
+        "ciSlope": [float(ci[1][0]), float(ci[1][1])],
+        "r2": float(fit.rsquared),
+        "rss": float(fit.ssr),
+        "tss": float(fit.centered_tss),
+        "residualSE": float(np.sqrt(fit.scale)),
+        "fitted": fit.fittedvalues.tolist(),
+        "residuals": fit.resid.tolist(),
+        "residualAutocorrelation": float(acf(fit.resid, nlags=1, fft=False)[1]),
+        "tCritical": float(stats.t.ppf(0.975, fit.df_resid)),
+    }
+
+
+# A synthetic weekly sample with a true slope of 0.03 and mildly autocorrelated errors
+# (AR(1), phi = 0.3), so the residual diagnostic has something to find.
+nr = 156
+rx = rng.normal(0, 6.0, nr)  # e.g. bp changes in a yield
+errors = np.zeros(nr)
+shocks = rng.normal(0, 0.5, nr)
+for t in range(nr):
+    errors[t] = (0.3 * errors[t - 1] if t else 0.0) + shocks[t]
+ry = 0.02 + 0.03 * rx + errors  # e.g. % returns of a currency
+
+out["regression"] = {
+    # The five-point example used in the page's teaching notes (also the correlation example).
+    "worked": ols_reference([4, -2, 6, 0, -3], [0.3, -0.1, 0.2, 0.1, -0.4]),
+    "synthetic": ols_reference(rx, ry),
+    # The pipeline pair: weekly % returns of the price regressed on weekly bp changes in the rate.
+    "pipelineWeekly": ols_reference(weekly["rateChangesBp"], weekly["pricePercentReturns"]),
+}
+
+# Student t distribution: two-sided p-values, the CDF and the 97.5% quantile.
+t_cases = []
+for df in (1, 2, 3, 5, 10, 30, 100, 258, 1000, 5000):
+    for t in (0.0, 0.5, -1.2, 1.96, 2.5, 4.0, 10.0, 40.0):
+        t_cases.append({
+            "t": t,
+            "df": df,
+            "cdf": float(stats.t.cdf(t, df)),
+            "twoSided": float(2 * stats.t.sf(abs(t), df)),
+        })
+out["tDistribution"] = {
+    "cases": t_cases,
+    "quantiles": [{"p": p, "df": df, "q": float(stats.t.ppf(p, df))}
+                  for df in (1, 2, 3, 5, 10, 30, 100, 258, 1000, 5000) for p in (0.975, 0.995, 0.9)],
+}
+
+out["generator"] = {"numpy": np.__version__, "pandas": pd.__version__, "scipy": __import__("scipy").__version__,
+                    "statsmodels": statsmodels.__version__}
 json.dump(out, sys.stdout, indent=1)
