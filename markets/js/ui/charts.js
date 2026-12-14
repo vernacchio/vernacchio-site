@@ -192,7 +192,10 @@ export function renderTimeSeriesChart(container, series) {
     const size = chartSize(container);
     const margin = { top: 12, right: 14, bottom: 28, left: meta.unit === 'basis-points' ? 40 : 52 };
     const values = points.map(function (point) { return point.y; });
-    const ticks = niceTicks(Math.min.apply(null, values), Math.max.apply(null, values), 5);
+    // Optional fixed domain (for example −1 to +1 for a correlation), so charts stay comparable.
+    const ticks = series.domain
+        ? niceTicks(series.domain[0], series.domain[1], 5)
+        : niceTicks(Math.min.apply(null, values), Math.max.apply(null, values), 5);
     const x = scale(points[0].x, points[points.length - 1].x, margin.left, size.width - margin.right);
     const y = scale(ticks[0], ticks[ticks.length - 1], size.height - margin.bottom, margin.top);
 
@@ -215,10 +218,22 @@ export function renderTimeSeriesChart(container, series) {
 
     drawYAxis(svg, ticks, y, meta, margin, size.width);
 
-    if (meta.unit === 'basis-points' && ticks[0] < 0 && ticks[ticks.length - 1] > 0) {
+    if ((meta.unit === 'basis-points' || series.zeroLine) && ticks[0] < 0 && ticks[ticks.length - 1] > 0) {
         svg.appendChild(svgElement('line', {
             x1: margin.left, x2: size.width - margin.right, y1: y(0), y2: y(0), class: 'chart__zero'
         }));
+    }
+    // Optional dashed reference level, labelled on the chart (for example the full-sample value).
+    if (series.reference && Number.isFinite(series.reference.value)) {
+        const level = y(series.reference.value);
+        svg.appendChild(svgElement('line', {
+            x1: margin.left, x2: size.width - margin.right, y1: level, y2: level, class: 'chart__reference'
+        }));
+        const label = svgElement('text', {
+            x: size.width - margin.right, y: level - 5, 'text-anchor': 'end', class: 'chart__reference-label'
+        });
+        label.textContent = series.reference.label;
+        svg.appendChild(label);
     }
 
     drawTimeAxis(svg, first.x, last.x, x, size, margin);

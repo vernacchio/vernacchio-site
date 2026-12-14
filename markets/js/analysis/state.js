@@ -1,5 +1,6 @@
 // Analysis page state, held entirely in the URL (DECISIONS.md D-022), for example
-// /markets/analysis/?s=us2y,usdjpy&p=5y&f=w&t=levels
+// /markets/analysis/?s=us2y,usdjpy&p=5y&f=w&t=levels (plus w= and c= for the rolling
+// correlation window and pair, only when they differ from the defaults)
 // Invalid parameters fall back to defaults, and each fallback is reported.
 import { INDICATORS, getIndicator } from '../indicators.js';
 import { shiftDate } from '../data/seriesClient.js';
@@ -23,6 +24,39 @@ export const DEFAULTS = Object.freeze({
     display: 'levels'
 });
 
+// Rolling-correlation windows, in periods of the chosen frequency (ROADMAP.md M3.2).
+export const WINDOWS = Object.freeze({
+    daily: Object.freeze([
+        { periods: 21, label: '21 days (about 1 month)' },
+        { periods: 63, label: '63 days (about 3 months)', isDefault: true },
+        { periods: 126, label: '126 days (about 6 months)' },
+        { periods: 252, label: '252 days (about 1 year)' }
+    ]),
+    weekly: Object.freeze([
+        { periods: 13, label: '13 weeks (about 3 months)' },
+        { periods: 26, label: '26 weeks (about 6 months)', isDefault: true },
+        { periods: 52, label: '52 weeks (1 year)' }
+    ]),
+    monthly: Object.freeze([
+        { periods: 12, label: '12 months' },
+        { periods: 24, label: '24 months', isDefault: true },
+        { periods: 36, label: '36 months' }
+    ])
+});
+
+// The window in use: the state's own if valid for its frequency, otherwise the default.
+export function windowFor(state) {
+    const options = WINDOWS[state.frequency];
+    const chosen = options.find(function (option) { return option.periods === state.window; });
+    return chosen || options.find(function (option) { return option.isDefault; });
+}
+
+// The pair shown in the rolling chart: the state's own if both are selected, else the first two series.
+export function pairFor(state) {
+    if (state.pair && state.pair.every(function (id) { return state.series.indexOf(id) >= 0; })) return state.pair;
+    return state.series.length >= 2 ? state.series.slice(0, 2) : null;
+}
+
 export function analysableIndicators() {
     return INDICATORS.filter(function (indicator) { return indicator.connected; });
 }
@@ -37,7 +71,7 @@ function isDate(value) {
 export function parseState(search, today) {
     const params = new URLSearchParams(search || '');
     const notices = [];
-    const state = { series: DEFAULTS.series.slice(), period: DEFAULTS.period, from: null, to: null, frequency: DEFAULTS.frequency, display: DEFAULTS.display };
+    const state = { series: DEFAULTS.series.slice(), period: DEFAULTS.period, from: null, to: null, frequency: DEFAULTS.frequency, display: DEFAULTS.display, window: null, pair: null };
 
     if (params.has('s')) {
         const requested = params.get('s').split(',').map(function (id) { return id.trim(); }).filter(Boolean);
@@ -76,6 +110,16 @@ export function parseState(search, today) {
         if (DISPLAYS.has(params.get('t'))) state.display = params.get('t');
         else notices.push('Unknown display “' + params.get('t') + '”; levels are shown.');
     }
+    if (params.has('w')) {
+        const periods = Number(params.get('w'));
+        if (WINDOWS[state.frequency].some(function (option) { return option.periods === periods; })) state.window = periods;
+        else notices.push('A rolling window of “' + params.get('w') + '” is not available at this frequency; the default window is shown.');
+    }
+    if (params.has('c')) {
+        const pair = params.get('c').split(',').map(function (id) { return id.trim(); });
+        if (pair.length === 2 && pair[0] !== pair[1] && pair.every(function (id) { return state.series.indexOf(id) >= 0; })) state.pair = pair;
+        else notices.push('The rolling-correlation pair must be two of the selected series; the first two are shown.');
+    }
     return { state: state, notices: notices };
 }
 
@@ -90,6 +134,10 @@ export function serializeState(state) {
     }
     params.set('f', state.frequency.charAt(0));
     params.set('t', state.display);
+    const window = windowFor(state);
+    if (!window.isDefault) params.set('w', String(window.periods));
+    const pair = pairFor(state);
+    if (pair && state.series.length > 2 && (pair[0] !== state.series[0] || pair[1] !== state.series[1])) params.set('c', pair.join(','));
     return '?' + params.toString().replace(/%2C/g, ',');
 }
 

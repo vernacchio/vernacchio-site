@@ -1,6 +1,7 @@
 // Turns fetched series into what the Analysis page shows (ROADMAP.md M3.1).
 // Pure: no DOM and no network. Every number shown comes from an aligned observation.
 import { alignSeries, FREQUENCIES, resample } from '../analytics/align.js';
+import { correlationByYear, fisherInterval, pairChanges, pearson, rollingCorrelation } from '../analytics/correlation.js';
 import { changesFor, rebase, seriesKind } from '../analytics/transforms.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -110,4 +111,66 @@ export function toCsv(prepared) {
         lines.push(cells.map(csvCell).join(','));
     });
     return lines.join('\n') + '\n';
+}
+
+// One pair's full-sample statistics, aligned on its own (ROADMAP.md M3.2).
+function pairStatistics(a, b, frequency) {
+    const changes = pairChanges(
+        { points: a.points, unit: a.indicator.unit },
+        { points: b.points, unit: b.indicator.unit },
+        frequency
+    );
+    const n = changes.x.length;
+    const r = pearson(changes.x, changes.y);
+    return {
+        a: a.indicator,
+        b: b.indicator,
+        changes: changes,
+        n: n,
+        r: r,
+        interval: fisherInterval(r, n),
+        levelsR: pearson(changes.levelsX, changes.levelsY),
+        firstKey: changes.firstKey,
+        lastKey: changes.lastKey
+    };
+}
+
+// Correlation of changes for every pair of the loaded series, plus the rolling and
+// by-year view of one focus pair. Each pair keeps its own sample and N.
+// series: as for prepareComparison; pair: [idA, idB]; window: periods in the rolling window.
+export function prepareCorrelation(series, { frequency, window, pair }) {
+    if (series.length < 2) return null;
+    const pairs = [];
+    for (let i = 0; i < series.length; i += 1) {
+        for (let j = i + 1; j < series.length; j += 1) pairs.push(pairStatistics(series[i], series[j], frequency));
+    }
+    const ids = series.map(function (item) { return item.indicator.id; });
+    const focusIds = pair && pair.every(function (id) { return ids.indexOf(id) >= 0; }) ? pair : ids.slice(0, 2);
+    const focus = pairs.find(function (item) {
+        return (item.a.id === focusIds[0] && item.b.id === focusIds[1]) || (item.a.id === focusIds[1] && item.b.id === focusIds[0]);
+    });
+    const rolling = rollingCorrelation(focus.changes.keys, focus.changes.x, focus.changes.y, window);
+    let low = null;
+    let high = null;
+    rolling.forEach(function (point) {
+        if (!low || point.r < low.r) low = point;
+        if (!high || point.r > high.r) high = point;
+    });
+    return {
+        frequency: FREQUENCIES[frequency],
+        indicators: series.map(function (item) { return item.indicator; }),
+        pairs: pairs,
+        focus: focus,
+        window: window,
+        rolling: rolling,
+        rollingRange: rolling.length ? { low: low, high: high } : null,
+        byYear: correlationByYear(focus.changes.keys, focus.changes.x, focus.changes.y)
+    };
+}
+
+// The statistic for a pair in the matrix, whichever order the ids are given.
+export function pairFromMatrix(prepared, idA, idB) {
+    return prepared.pairs.find(function (item) {
+        return (item.a.id === idA && item.b.id === idB) || (item.a.id === idB && item.b.id === idA);
+    }) || null;
 }

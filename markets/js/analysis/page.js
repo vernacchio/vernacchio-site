@@ -1,12 +1,13 @@
-// The Analysis page: compare up to four series (ROADMAP.md M3.1; DECISIONS.md D-021, D-022).
+// The Analysis page: compare up to four series, and correlate their changes
+// (ROADMAP.md M3.1 and M3.2; DECISIONS.md D-021, D-022).
 import { resolveEndpoint } from '../dashboard.js';
 import { isoDate, SeriesClient, seriesEndpointFor } from '../data/seriesClient.js';
 import { getIndicator } from '../indicators.js';
 import { MULTI_COLORS, MULTI_DASHES, observeWidth, renderMultiSeriesChart, renderTimeSeriesChart } from '../ui/charts.js';
 import { clear, h } from '../ui/dom.js';
 import { formatObservationDate, formatRetrievedAt, formatValue } from '../ui/format.js';
-import { prepareComparison, toCsv } from './prepare.js';
-import { analysableIndicators, MAX_SERIES, parseState, PERIODS, rangeFor, serializeState } from './state.js';
+import { pairFromMatrix, prepareComparison, prepareCorrelation, toCsv } from './prepare.js';
+import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, serializeState, WINDOWS, windowFor } from './state.js';
 
 const FREQUENCY_TEXT = Object.freeze({
     daily: 'daily observations',
@@ -47,6 +48,51 @@ export function describeSample(prepared) {
         ? 'shown as changes between consecutive periods: basis points for yields and spreads, percentage returns for prices'
         : 'shown as levels');
     return parts.join(' · ') + '.';
+}
+
+const CORRELATION_META = Object.freeze({ unit: 'correlation', decimals: 2, name: 'Rolling correlation', shortName: 'Rolling r' });
+
+function formatR(r) {
+    return r === null || r === undefined ? '—' : formatValue(CORRELATION_META, r);
+}
+
+// What was correlated for one series: "change in basis points" or "percentage return".
+function changeName(indicator) {
+    return ['percent', 'basis-points'].indexOf(indicator.unit) >= 0 ? 'change' : 'return';
+}
+
+// A plain-English reading of one pair's correlation, with its sample and caveats
+// (CLAUDE.md §6A: the statistic, its sample, an interpretation and its limits; no verdicts).
+export function describeCorrelation(prepared) {
+    const focus = prepared.focus;
+    const noun = prepared.frequency.noun;
+    const a = focus.a.shortName;
+    const b = focus.b.shortName;
+    if (focus.r === null) {
+        return ['There are too few common ' + noun + 's (' + focus.n + ' changes) to estimate a correlation for ' + a + ' and ' + b + '.'];
+    }
+    const sentences = [];
+    sentences.push('Over ' + focus.n + ' ' + prepared.frequency.id + ' changes from ' + formatObservationDate(focus.firstKey)
+        + ' to ' + formatObservationDate(focus.lastKey) + ', the correlation between the ' + changeName(focus.a) + ' in ' + a
+        + ' and the ' + changeName(focus.b) + ' in ' + b + ' was ' + formatR(focus.r)
+        + (focus.interval ? ' (95% interval ' + formatR(focus.interval.lower) + ' to ' + formatR(focus.interval.upper) + ')' : '') + '.');
+    sentences.push(focus.r >= 0
+        ? noun.charAt(0).toUpperCase() + noun.slice(1) + 's in which ' + a + '’s ' + changeName(focus.a) + ' was above its average tended to be '
+            + noun + 's in which ' + b + '’s ' + changeName(focus.b) + ' was also above its average.'
+        : noun.charAt(0).toUpperCase() + noun.slice(1) + 's in which ' + a + '’s ' + changeName(focus.a) + ' was above its average tended to be '
+            + noun + 's in which ' + b + '’s ' + changeName(focus.b) + ' was below its average.');
+    sentences.push('r² = ' + formatValue({ unit: 'correlation', decimals: 2 }, focus.r * focus.r) + ': a straight line relating the two accounts for about '
+        + Math.round(focus.r * focus.r * 100) + '% of the variation in either, in this sample.');
+    if (focus.interval && focus.interval.lower <= 0 && focus.interval.upper >= 0) {
+        sentences.push('The interval includes zero, so this sample cannot distinguish the relationship from no linear relationship at all.');
+    }
+    if (prepared.rollingRange) {
+        sentences.push('Over rolling ' + prepared.window + '-' + noun + ' windows it ranged from '
+            + formatR(prepared.rollingRange.low.r) + ' (' + formatObservationDate(prepared.rollingRange.low.key) + ') to '
+            + formatR(prepared.rollingRange.high.r) + ' (' + formatObservationDate(prepared.rollingRange.high.key) + ').');
+    }
+    sentences.push('This describes co-movement in this sample. It does not show that one market moves the other: both can respond to a shared driver, such as a change in expected US monetary policy, and the relationship can weaken or reverse.');
+    return sentences;
 }
 
 export function startAnalysisPage(root = document, location = globalThis.location, { fetchImpl, now = Date.now, history = globalThis.history } = {}) {
@@ -97,7 +143,11 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         return options.map(function (option) {
             const input = h('input', { type: 'radio', name: name, value: option.value, dataset: { [key]: option.value } });
             input.checked = option.value === current;
-            input.addEventListener('change', function () { if (input.checked) update({ [key]: option.value }); });
+            input.addEventListener('change', function () {
+                if (!input.checked) return;
+                // A rolling window is counted in periods, so a new frequency starts from its default window.
+                update(key === 'frequency' ? { frequency: option.value, window: null } : { [key]: option.value });
+            });
             return h('label', { className: 'analysis__choice' }, [input, h('span', { text: option.label })]);
         });
     };
@@ -257,6 +307,129 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
             ]),
             download
         ]));
+
+        if (series.length >= 2) renderCorrelation(series);
+    }
+
+    // Correlation of changes (ROADMAP.md M3.2). Always on changes, whatever the charts above show.
+    function renderCorrelation(series) {
+        const windowOption = windowFor(state);
+        const prepared = prepareCorrelation(series, { frequency: state.frequency, window: windowOption.periods, pair: pairFor(state) });
+        const focus = prepared.focus;
+        const noun = prepared.frequency.noun;
+        const section = h('section', { className: 'analysis__correlation', dataset: { correlation: '' }, 'aria-labelledby': 'correlation-title' }, [
+            h('h2', { id: 'correlation-title', className: 'analysis__heading', text: 'Correlation of changes' }),
+            h('p', { className: 'analysis__note', text: 'Computed on ' + prepared.frequency.id + ' changes between consecutive common '
+                + noun + 's (basis points for yields and spreads, percentage returns for prices), whatever the charts above show. '
+                + 'Each pair uses the ' + noun + 's both series have, so N can differ between pairs.' })
+        ]);
+        output.appendChild(section);
+
+        if (prepared.indicators.length > 2) {
+            const header = h('tr', null, [h('th', { scope: 'col', text: '' })].concat(prepared.indicators.map(function (indicator) {
+                return h('th', { scope: 'col', className: 'num', text: indicator.shortName });
+            })));
+            const rows = prepared.indicators.map(function (row) {
+                return h('tr', null, [h('th', { scope: 'row', text: row.shortName })].concat(prepared.indicators.map(function (column) {
+                    if (row.id === column.id) return h('td', { className: 'num analysis__matrix-self', text: '1' });
+                    const pair = pairFromMatrix(prepared, row.id, column.id);
+                    return h('td', { className: 'num' }, [
+                        h('span', { className: 'analysis__matrix-r', text: formatR(pair.r) }),
+                        h('span', { className: 'analysis__matrix-n', text: 'N ' + pair.n })
+                    ]);
+                })));
+            });
+            section.appendChild(h('div', { className: 'analysis__table-wrap' }, [
+                h('table', { className: 'analysis__table analysis__matrix', dataset: { correlationMatrix: '' } }, [
+                    h('caption', { text: 'Correlation of ' + prepared.frequency.id + ' changes, each pair over its own common ' + noun + 's (N = number of changes)' }),
+                    h('thead', null, [header]),
+                    h('tbody', null, rows)
+                ])
+            ]));
+        }
+
+        // Focus pair and window controls.
+        const controlsRow = h('div', { className: 'analysis__correlation-controls' });
+        if (prepared.indicators.length > 2) {
+            const pairSelect = h('select', { id: 'correlation-pair', dataset: { correlationPair: '' } }, prepared.pairs.map(function (pair) {
+                const option = h('option', { value: pair.a.id + ',' + pair.b.id, text: pair.a.shortName + ' and ' + pair.b.shortName });
+                option.selected = pair === focus;
+                return option;
+            }));
+            pairSelect.addEventListener('change', function () { update({ pair: pairSelect.value.split(',') }); });
+            controlsRow.appendChild(h('label', { className: 'analysis__date', for: 'correlation-pair' }, [h('span', { text: 'Pair in detail' }), pairSelect]));
+        }
+        const windowSelect = h('select', { id: 'correlation-window', dataset: { correlationWindow: '' } }, WINDOWS[state.frequency].map(function (option) {
+            const element = h('option', { value: String(option.periods), text: option.label });
+            element.selected = option.periods === windowOption.periods;
+            return element;
+        }));
+        windowSelect.addEventListener('change', function () { update({ window: Number(windowSelect.value) }); });
+        controlsRow.appendChild(h('label', { className: 'analysis__date', for: 'correlation-window' }, [h('span', { text: 'Rolling window' }), windowSelect]));
+        section.appendChild(controlsRow);
+
+        section.appendChild(h('h3', { className: 'analysis__subheading', text: focus.a.name + ' and ' + focus.b.name }));
+        section.appendChild(h('dl', { className: 'analysis__stats', dataset: { correlationStats: '' } }, [
+            h('div', null, [h('dt', { text: 'Correlation (r)' }), h('dd', { text: formatR(focus.r) })]),
+            h('div', null, [h('dt', { text: '95% interval' }), h('dd', { text: focus.interval ? formatR(focus.interval.lower) + ' to ' + formatR(focus.interval.upper) : '—' })]),
+            h('div', null, [h('dt', { text: 'N (changes)' }), h('dd', { text: String(focus.n) })]),
+            h('div', null, [h('dt', { text: 'Period' }), h('dd', { text: focus.firstKey ? formatObservationDate(focus.firstKey) + ' – ' + formatObservationDate(focus.lastKey) : '—' })])
+        ]));
+        section.appendChild(h('div', { className: 'analysis__reading', dataset: { correlationReading: '' } }, describeCorrelation(prepared).map(function (sentence) {
+            return h('p', { text: sentence });
+        })));
+        if (focus.levelsR !== null && focus.r !== null) {
+            section.appendChild(h('p', { className: 'analysis__note', dataset: { correlationLevels: '' }, text: 'For contrast, the correlation of the levels over the same '
+                + noun + 's is ' + formatR(focus.levelsR) + '. Levels that trend can be highly correlated even when the markets move independently; see “Why correlate changes, not levels” below.' }));
+        }
+
+        // Rolling correlation.
+        const figure = h('figure', { className: 'analysis__chart analysis__chart--rolling' });
+        section.appendChild(figure);
+        if (prepared.rolling.length >= 2) {
+            const container = h('div', { className: 'chart' });
+            figure.appendChild(h('figcaption', { className: 'detail-chart__title', text: 'Rolling ' + windowOption.periods + '-' + noun + ' correlation of ' + prepared.frequency.id + ' changes' }));
+            figure.appendChild(container);
+            figure.appendChild(h('p', { className: 'analysis__note', text: 'Each point is the correlation over the ' + windowOption.periods + ' ' + noun
+                + 's ending that ' + noun + '. Dashed line: the full-sample value (' + formatR(focus.r) + ').' }));
+            const points = prepared.rolling.map(function (point) {
+                return { date: point.key, time: Date.parse(point.key + 'T00:00:00Z'), value: point.r };
+            });
+            const render = function () {
+                renderTimeSeriesChart(container, {
+                    points: points,
+                    meta: CORRELATION_META,
+                    domain: [-1, 1],
+                    zeroLine: true,
+                    reference: focus.r === null ? null : { value: focus.r, label: 'full sample ' + formatR(focus.r) }
+                });
+            };
+            render();
+            observers.push(observeWidth(container, render));
+        } else {
+            figure.appendChild(h('p', { className: 'analysis__message', text: 'The sample has fewer than ' + (windowOption.periods + 1) + ' changes, too few for a rolling ' + windowOption.label + ' window. Choose a shorter window, a longer period or a higher frequency.' }));
+        }
+
+        // By calendar year.
+        section.appendChild(h('div', { className: 'analysis__table-wrap' }, [
+            h('table', { className: 'analysis__table analysis__years', dataset: { correlationYears: '' } }, [
+                h('caption', { text: 'By calendar year: the same pair, each year on its own' }),
+                h('thead', null, [h('tr', null, ['Year', 'r', '95% interval', 'N'].map(function (label, index) {
+                    return h('th', { scope: 'col', className: index ? 'num' : '', text: label });
+                }))]),
+                h('tbody', null, prepared.byYear.map(function (year) {
+                    return h('tr', null, [
+                        h('th', { scope: 'row', text: year.year }),
+                        h('td', { className: 'num', text: year.r === null ? 'too few' : formatR(year.r) }),
+                        h('td', { className: 'num', text: year.interval ? formatR(year.interval.lower) + ' to ' + formatR(year.interval.upper) : '—' }),
+                        h('td', { className: 'num', text: String(year.n) })
+                    ]);
+                }))
+            ])
+        ]));
+        section.appendChild(h('p', { className: 'analysis__note', text: 'Years with fewer than 10 changes are shown without a coefficient. '
+            + 'The 95% intervals use the Fisher z-transformation, which assumes independent observations from a roughly normal distribution; '
+            + 'market changes have fat tails and changing volatility, so read the intervals as approximate.' }));
     }
 
     syncControls();

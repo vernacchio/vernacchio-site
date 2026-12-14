@@ -46,10 +46,11 @@
     <main class="markets analysis">
         <section class="analysis__intro" aria-labelledby="analysis-title">
             <p class="markets__eyebrow"><a href="/markets/">Markets</a> · Analysis</p>
-            <h1 id="analysis-title">Compare markets</h1>
+            <h1 id="analysis-title">Compare and correlate markets</h1>
             <p class="analysis__lead">
-                Put up to four series side by side on common dates, as levels or as changes. Every figure is an
-                end-of-day observation from FRED; nothing is filled in or smoothed. Correlation and regression come next.
+                Put up to four series side by side on common dates, as levels or as changes, and see how their changes
+                have moved together. Every figure is an end-of-day observation from FRED; nothing is filled in or
+                smoothed. Regression comes next.
             </p>
         </section>
 
@@ -89,6 +90,34 @@
                 <p><strong>The question.</strong> How can prices on different scales, such as EUR/USD near 1.08 and oil near $80, share one chart?</p>
                 <p><strong>The idea and the calculation.</strong> Each price is divided by its first value in the sample and multiplied by 100, so every line starts at 100. A line at 110 has risen 10% since the start.</p>
                 <p><strong>Limits.</strong> The picture depends on the start date: a different starting point gives a different picture. Yields and spreads are not rebased, because a percentage change in a yield (4% to 5% is “+25%”) has no useful meaning, and a spread can be zero or negative. They appear in their own units, one chart each, rather than on a second y-axis, which would let the scale choice manufacture a visual relationship.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Correlation: what it measures, and what it does not</summary>
+                <p><strong>The question.</strong> When one market moves more than usual, does another tend to move more than usual too, in the same direction or the opposite one? Correlation puts that tendency into a single number, r, between −1 and +1.</p>
+                <p><strong>Who uses it, and why.</strong> Every Markets desk. Rates and FX desks watch how currencies move with yield changes, for example USD/JPY with US 2-year yields, because it shapes hedges and relative-value trades. Cross-asset and risk teams use correlations between positions to judge how much diversification a portfolio really has: two positions that are highly correlated behave like one larger position.</p>
+                <p><strong>The idea.</strong> Correlation is about co-movement around the average, not about levels. A positive r means periods when one series’ change was above its average tended to be periods when the other’s was too; a negative r means the other tended to be below its average. r = 0 means no <em>straight-line</em> relationship, which is not the same as no relationship at all.</p>
+                <p><strong>The calculation.</strong> Subtract each series’ average change, multiply the two deviations period by period, and add them up; then divide by the square root of the product of each series’ summed squared deviations:</p>
+                <p class="analysis__formula">r = Σ (x − x̄)(y − ȳ) / √[ Σ (x − x̄)² × Σ (y − ȳ)² ]</p>
+                <p><strong>A worked example.</strong> Five weekly changes in a yield, in basis points: +4, −2, +6, 0, −3 (average +1). Five weekly returns of a currency, in per cent: +0.3, −0.1, +0.2, +0.1, −0.4 (average +0.02). The deviations are 3, −3, 5, −1, −4 and 0.28, −0.12, 0.18, 0.08, −0.42. Their products sum to 3.70; the squared deviations sum to 60 and 0.308. So r = 3.70 / √(60 × 0.308) = 3.70 / 4.30 ≈ 0.86. The units cancel, which is why a yield in basis points and a currency in per cent can be correlated directly.</p>
+                <p><strong>Reading the output.</strong> The page shows r with its sample: the number of changes (N), the period, and a 95% interval. The interval reflects sampling uncertainty: with 50 weekly changes an r of 0.30 is consistent with values from about 0.02 to 0.53, so small samples say little. r² is the share of the variation in one series that a straight line through the other accounts for; an r of 0.5 leaves three quarters unexplained.</p>
+                <p><strong>Assumptions and limits.</strong> r only captures straight-line relationships and is sensitive to a few extreme periods. The interval assumes independent observations and roughly normal changes; market changes have fat tails and volatility that clusters, so treat it as approximate. Most importantly, correlation is not causation: a correlation between US yields and USD/JPY does not show that one moves the other. Both can respond to the same news, such as a shift in expected Federal Reserve policy, and other factors (risk appetite, positioning, capital flows, Japanese policy) matter too. A correlation is also not a forecast: it describes the sample, and relationships between markets change.</p>
+                <p><strong>How professionals build on it.</strong> Desks watch rolling and exponentially weighted correlations, compare them across market regimes, and use rank-based measures that are less sensitive to outliers. Regression (next on this page) goes a step further by estimating how much one series has moved, on average, per unit move in another.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Why correlate changes, not levels</summary>
+                <p><strong>The question.</strong> Two series that both trended upwards over five years will look closely related in a chart of levels. Does that mean they move together?</p>
+                <p><strong>The problem.</strong> Not necessarily. Levels that trend, as yields, exchange rates and prices often do, can show a high correlation purely because both drifted the same way over the sample. Statisticians call this a spurious correlation. In this site’s own tests, two series generated to be completely independent random walks correlate at 0.69 in levels but only 0.15 in weekly changes.</p>
+                <p><strong>What the page does.</strong> Correlations are always computed on changes between consecutive periods: basis-point changes for yields and spreads, percentage returns for prices. For contrast, the page also shows the correlation of the levels, so the difference is visible. Even correlations of changes can mislead when two series share a third driver; the change only removes the most common trap.</p>
+            </details>
+
+            <details class="analysis__explainer">
+                <summary>Rolling windows and sub-periods: is the relationship stable?</summary>
+                <p><strong>The question.</strong> A single full-sample r averages over everything that happened in the period. Did the relationship hold throughout, or only in part of it?</p>
+                <p><strong>Rolling correlation.</strong> The rolling chart recomputes r over a moving window, for example the 26 weeks ending each week, and plots it against time. The dashed line is the full-sample value. A line that wanders far from it, or crosses zero, shows a relationship that changed with the market regime.</p>
+                <p><strong>Choosing the window.</strong> It is a trade-off. A short window reacts quickly to change but each value rests on few observations, so it is noisy: with 13 weekly changes, an r of 0.50 has a 95% interval of roughly −0.07 to 0.82. A long window is steadier but slow to show a break. Comparing two windows is often more informative than trusting either.</p>
+                <p><strong>By calendar year.</strong> The table splits the same pair into years, each with its own r, interval and N, so you can see whether a full-sample number is driven by one unusual year. Results that change sign from year to year are a warning against relying on the full-sample figure.</p>
             </details>
 
             <p class="analysis__caution">
