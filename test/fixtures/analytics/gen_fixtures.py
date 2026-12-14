@@ -143,7 +143,11 @@ def ols_reference(x, y):
         "fitted": fit.fittedvalues.tolist(),
         "residuals": fit.resid.tolist(),
         "residualAutocorrelation": float(acf(fit.resid, nlags=1, fft=False)[1]),
+        "explanatoryAutocorrelation": float(acf(x, nlags=1, fft=False)[1]),
         "tCritical": float(stats.t.ppf(0.975, fit.df_resid)),
+        # Sample standard deviations (n - 1), for the "typical move" comparison.
+        "sdX": float(np.std(x, ddof=1)),
+        "sdY": float(np.std(y, ddof=1)),
     }
 
 
@@ -163,6 +167,31 @@ out["regression"] = {
     "synthetic": ols_reference(rx, ry),
     # The pipeline pair: weekly % returns of the price regressed on weekly bp changes in the rate.
     "pipelineWeekly": ols_reference(weekly["rateChangesBp"], weekly["pricePercentReturns"]),
+    # Spurious regression: the same two independent random walks, regressed in levels and in changes.
+    "pipelineWeeklyLevels": ols_reference(weekly["rate"], weekly["price"]),
+}
+
+# Regression within each calendar year (by the period a change ends in), on the correlated
+# weekly pair whose relationship weakens in 2025; years with fewer than 20 changes get no line.
+by_year_reg = []
+frame = pd.DataFrame({"x": cx, "y": cy})
+for year, group in frame.groupby(cx.index.year):
+    entry = {"year": str(year), "n": len(group),
+             "firstKey": group.index[0].strftime("%Y-%m-%d"), "lastKey": group.index[-1].strftime("%Y-%m-%d")}
+    if len(group) >= 20:
+        fit = sm.OLS(group["y"].to_numpy(), sm.add_constant(group["x"].to_numpy())).fit()
+        ci = fit.conf_int(alpha=0.05)
+        entry.update({"slope": float(fit.params[1]), "seSlope": float(fit.bse[1]),
+                      "ciSlope": [float(ci[1][0]), float(ci[1][1])], "pSlope": float(fit.pvalues[1]),
+                      "r2": float(fit.rsquared)})
+    by_year_reg.append(entry)
+out["regression"]["byYear"] = {
+    "keys": [k.strftime("%Y-%m-%d") for k in cx.index],
+    "x": cx.tolist(),
+    "y": cy.tolist(),
+    "minN": 20,
+    "years": by_year_reg,
+    "full": ols_reference(cx.to_numpy(), cy.to_numpy()),
 }
 
 # Student t distribution: two-sided p-values, the CDF and the 97.5% quantile.

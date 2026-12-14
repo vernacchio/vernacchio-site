@@ -189,6 +189,35 @@ export function ols(x, y) {
         ciSlope: slopeInference.ci,
         ciIntercept: interceptInference.ci,
         tCritical: tCritical,
-        residualAutocorrelation: lagOneAutocorrelation(residuals)
+        // Sample standard deviations (n − 1): the "typical move" in each series.
+        sdX: Math.sqrt(sxx / (n - 1)),
+        sdY: Math.sqrt(syy / (n - 1)),
+        residualAutocorrelation: lagOneAutocorrelation(residuals),
+        explanatoryAutocorrelation: lagOneAutocorrelation(x.slice(0, n))
     };
+}
+
+// The same regression within each calendar year of the sample (by the period each change
+// ends in). Years with fewer than minN changes get no line rather than an unreliable one.
+// Returns [{ year, n, firstKey, lastKey, model }], model null when too few.
+export function regressionByYear(keys, x, y, minN = 20) {
+    const years = new Map();
+    keys.forEach(function (key, index) {
+        const year = key.slice(0, 4);
+        if (!years.has(year)) years.set(year, { keys: [], x: [], y: [] });
+        const entry = years.get(year);
+        entry.keys.push(key);
+        entry.x.push(x[index]);
+        entry.y.push(y[index]);
+    });
+    return Array.from(years.entries()).map(function (pair) {
+        const entry = pair[1];
+        return {
+            year: pair[0],
+            n: entry.x.length,
+            firstKey: entry.keys[0],
+            lastKey: entry.keys[entry.keys.length - 1],
+            model: entry.x.length >= minN ? ols(entry.x, entry.y) : null
+        };
+    });
 }
