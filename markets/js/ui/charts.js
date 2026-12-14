@@ -101,6 +101,46 @@ function placeTooltip(tooltip, x, y, width) {
     tooltip.style.top = Math.max(0, y - 12) + 'px';
 }
 
+// Date-axis ticks. Spans over ~3 years are labelled by year alone, so their
+// ticks sit on 1 January (an evenly spaced tick in March labelled "2023"
+// would misplace the year and could skip one). Shorter spans keep evenly
+// spaced ticks, whose day-month or month-year labels are exact.
+export function timeAxisTicks(start, end, tickCount) {
+    const spanDays = (end - start) / DAY_MS;
+    if (spanDays > 1100) {
+        const first = new Date(start).getUTCFullYear() + 1;
+        const last = new Date(end).getUTCFullYear();
+        const years = last - first + 1;
+        const step = [1, 2, 5, 10, 20, 25, 50].find(function (candidate) {
+            return Math.ceil(years / candidate) <= tickCount;
+        }) || 50;
+        const ticks = [];
+        for (let year = Math.ceil(first / step) * step; year <= last; year += step) {
+            ticks.push(Date.UTC(year, 0, 1));
+        }
+        if (ticks.length) return ticks;
+    }
+    const ticks = [];
+    for (let index = 0; index < tickCount; index += 1) {
+        ticks.push(start + ((end - start) * index) / (tickCount - 1));
+    }
+    return ticks;
+}
+
+function drawTimeAxis(svg, start, end, x, size, margin) {
+    const spanDays = (end - start) / DAY_MS;
+    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
+    timeAxisTicks(start, end, size.width < 520 ? 3 : 5).forEach(function (time) {
+        const position = x(time);
+        const anchor = position - margin.left < 24 ? 'start'
+            : size.width - margin.right - position < 24 ? 'end' : 'middle';
+        const label = svgElement('text', { x: position, y: size.height - 8, 'text-anchor': anchor });
+        label.textContent = formatAxisDate(time, spanDays);
+        xAxis.appendChild(label);
+    });
+    svg.appendChild(xAxis);
+}
+
 function drawYAxis(svg, ticks, y, meta, margin, width) {
     const decimals = stepDecimals(ticks);
     const group = svgElement('g', { class: 'chart__axis chart__axis--y' });
@@ -181,20 +221,7 @@ export function renderTimeSeriesChart(container, series) {
         }));
     }
 
-    const spanDays = (last.x - first.x) / DAY_MS;
-    const xAxis = svgElement('g', { class: 'chart__axis chart__axis--x' });
-    const tickCount = size.width < 520 ? 3 : 5;
-    for (let index = 0; index < tickCount; index += 1) {
-        const time = first.x + ((last.x - first.x) * index) / (tickCount - 1);
-        const label = svgElement('text', {
-            x: x(time),
-            y: size.height - 8,
-            'text-anchor': index === 0 ? 'start' : index === tickCount - 1 ? 'end' : 'middle'
-        });
-        label.textContent = formatAxisDate(time, spanDays);
-        xAxis.appendChild(label);
-    }
-    svg.appendChild(xAxis);
+    drawTimeAxis(svg, first.x, last.x, x, size, margin);
 
     svg.appendChild(svgElement('path', {
         d: pathFor(points, x, y),
@@ -268,6 +295,121 @@ export function renderTimeSeriesChart(container, series) {
         if (event.key === 'End') return show(points.length - 1);
         const start = active === null ? points.length - 1 : active;
         show(Math.max(0, Math.min(points.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))));
+    });
+}
+
+// Several series on one axis, for example prices rebased to 100 (Analysis page, M3.1).
+// Never two y-axes: every line shares the same scale and unit.
+// keys: ISO period dates; lines: [{ label, values: [number] }]; meta: { unit, decimals }.
+export const MULTI_COLORS = Object.freeze(['#1f5f9e', '#c0642a', '#8a5bb0', '#494747']);
+export const MULTI_DASHES = Object.freeze(['', '6 4', '2 4', '8 3 2 3']);
+
+export function renderMultiSeriesChart(container, { keys, lines, meta, summary }) {
+    clearChart(container);
+    if (keys.length < 2) {
+        const empty = document.createElement('p');
+        empty.className = 'chart__empty';
+        empty.textContent = 'Not enough common observations to draw a chart.';
+        container.appendChild(empty);
+        return;
+    }
+    const times = keys.map(function (key) { return Date.parse(key + 'T00:00:00Z'); });
+    const size = chartSize(container);
+    const margin = { top: 12, right: 14, bottom: 28, left: 52 };
+    const values = [];
+    lines.forEach(function (line) { line.values.forEach(function (value) { if (Number.isFinite(value)) values.push(value); }); });
+    const ticks = niceTicks(Math.min.apply(null, values), Math.max.apply(null, values), 5);
+    const x = scale(times[0], times[times.length - 1], margin.left, size.width - margin.right);
+    const y = scale(ticks[0], ticks[ticks.length - 1], size.height - margin.bottom, margin.top);
+
+    const svg = svgElement('svg', {
+        class: 'chart__svg',
+        viewBox: '0 0 ' + size.width + ' ' + size.height,
+        width: size.width,
+        height: size.height,
+        role: 'img',
+        tabindex: 0
+    });
+    svg.setAttribute('aria-label', (summary || 'Comparison chart') + '. Use the left and right arrow keys to read individual periods.');
+    drawYAxis(svg, ticks, y, meta, margin, size.width);
+
+    drawTimeAxis(svg, times[0], times[times.length - 1], x, size, margin);
+
+    lines.forEach(function (line, lineIndex) {
+        const points = [];
+        line.values.forEach(function (value, index) { if (Number.isFinite(value)) points.push({ x: times[index], y: value }); });
+        svg.appendChild(svgElement('path', {
+            d: pathFor(points, x, y),
+            class: 'chart__line',
+            stroke: MULTI_COLORS[lineIndex % MULTI_COLORS.length],
+            'stroke-dasharray': MULTI_DASHES[lineIndex % MULTI_DASHES.length] || 'none'
+        }));
+    });
+
+    const crosshair = svgElement('line', {
+        y1: margin.top, y2: size.height - margin.bottom, class: 'chart__crosshair', visibility: 'hidden'
+    });
+    svg.appendChild(crosshair);
+    const overlay = svgElement('rect', {
+        x: margin.left,
+        y: margin.top,
+        width: size.width - margin.left - margin.right,
+        height: size.height - margin.top - margin.bottom,
+        class: 'chart__overlay'
+    });
+    svg.appendChild(overlay);
+    container.appendChild(svg);
+    const tooltip = createTooltip(container);
+    const points = times.map(function (time) { return { x: time }; });
+
+    let active = null;
+    const show = function (index) {
+        active = index;
+        const px = x(times[index]);
+        crosshair.setAttribute('x1', px);
+        crosshair.setAttribute('x2', px);
+        crosshair.setAttribute('visibility', 'visible');
+        tooltip.textContent = '';
+        const heading = document.createElement('span');
+        heading.className = 'chart__tooltip-date';
+        heading.textContent = formatObservationDate(keys[index]);
+        tooltip.appendChild(heading);
+        lines.forEach(function (line, lineIndex) {
+            const row = document.createElement('span');
+            row.className = 'chart__tooltip-row';
+            const swatch = document.createElement('i');
+            swatch.className = 'chart__swatch';
+            swatch.style.background = MULTI_COLORS[lineIndex % MULTI_COLORS.length];
+            row.appendChild(swatch);
+            row.appendChild(document.createTextNode(line.label + ' '));
+            const value = document.createElement('strong');
+            value.textContent = formatValue(meta, line.values[index]);
+            row.appendChild(value);
+            tooltip.appendChild(row);
+        });
+        placeTooltip(tooltip, px, margin.top, size.width);
+    };
+    const hide = function () {
+        active = null;
+        crosshair.setAttribute('visibility', 'hidden');
+        tooltip.hidden = true;
+    };
+    const fromPointer = function (event) {
+        const bounds = svg.getBoundingClientRect();
+        const ratio = bounds.width ? size.width / bounds.width : 1;
+        const pointerX = (event.clientX - bounds.left) * ratio;
+        const time = times[0] + ((pointerX - margin.left) / (size.width - margin.left - margin.right)) * (times[times.length - 1] - times[0]);
+        show(nearestIndex(points, time));
+    };
+    overlay.addEventListener('pointermove', fromPointer);
+    overlay.addEventListener('pointerdown', fromPointer);
+    overlay.addEventListener('pointerleave', hide);
+    svg.addEventListener('blur', hide);
+    svg.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        const start = active === null ? times.length - 1 : active;
+        show(Math.max(0, Math.min(times.length - 1, start + (event.key === 'ArrowLeft' ? -1 : 1))));
     });
 }
 
@@ -372,12 +514,17 @@ export function renderCurveChart(container, { tenors, snapshots, meta }) {
             stroke: SEGMENT_COLORS[segment.slope]
         }));
     });
+    // On narrow charts the short tenors crowd together: a label too close
+    // to the previous one above the line moves below its point instead.
+    let previousAboveX = -Infinity;
     latestPoints.forEach(function (point) {
         svg.appendChild(svgElement('circle', {
             cx: x(point.x), cy: y(point.y), r: 4, class: 'chart__marker', fill: '#2f2d2d'
         }));
+        const below = x(point.x) - previousAboveX < 42;
+        if (!below) previousAboveX = x(point.x);
         const label = svgElement('text', {
-            x: x(point.x), y: y(point.y) - 10, 'text-anchor': 'middle', class: 'chart__value-label'
+            x: x(point.x), y: y(point.y) + (below ? 18 : -10), 'text-anchor': 'middle', class: 'chart__value-label'
         });
         label.textContent = formatValue(meta, point.y);
         svg.appendChild(label);
