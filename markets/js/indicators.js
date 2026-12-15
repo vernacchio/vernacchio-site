@@ -44,8 +44,16 @@ export function getIndicator(id) {
     return BY_ID.get(id) || null;
 }
 
-// TradingView widgets are display-only (DECISIONS.md D-010): their prices are
-// indicative, never read, stored or used in calculations on this site.
+// TradingView widgets are display-only (DECISIONS.md D-010, D-018, D-031): their prices are
+// rendered by TradingView inside its own frames and are never read, stored or used in
+// calculations on this site. Each names the instrument actually quoted, which is not
+// always the benchmark it stands for: an ETF's share price is not its index level.
+const ETF_NOTE = 'Fund share price in US dollars, not the index level. Delayed exchange quote.';
+
+function displayQuote(symbol, benchmark, instrument, venue, note) {
+    return Object.freeze({ symbol: symbol, benchmark: benchmark, instrument: instrument, venue: venue, note: note });
+}
+
 export const ASSET_CLASSES = Object.freeze([
     Object.freeze({
         id: 'rates',
@@ -78,8 +86,8 @@ export const ASSET_CLASSES = Object.freeze([
         id: 'commodities',
         label: 'Commodities',
         title: 'Commodities',
-        intro: 'Crude oil spot prices from the US Energy Information Administration. Gold has no free data source licensed for public display, so it appears only as an indicative third-party chart.',
-        indicators: ['wti', 'brent', 'gold'],
+        intro: 'Crude oil spot prices from the US Energy Information Administration. Gold has no free data source licensed for public display, so its spot quote and chart are displayed by TradingView as indicative third-party data.',
+        indicators: ['wti', 'brent'],
         snapshot: ['wti', 'brent', 'gold'],
         defaultChart: 'wti',
         curve: null,
@@ -90,23 +98,24 @@ export const ASSET_CLASSES = Object.freeze([
             long: 'The EIA publishes these daily spot prices once a week, normally on Wednesdays, so the latest observation is usually 1–7 business days old. A price is marked stale after 9 weekdays without a newer observation, which means a weekly release has been missed.'
         }),
         widgets: Object.freeze([
-            Object.freeze({ symbol: 'OANDA:XAUUSD', title: 'Gold spot (XAU/USD)', provider: 'OANDA' })
+            displayQuote('OANDA:XAUUSD', 'Gold', 'Spot gold against the US dollar (XAU/USD)', 'OANDA',
+                'US dollars per troy ounce. A dealer’s spot quote, not the LBMA benchmark price, a futures contract or a gold ETF.')
         ])
     }),
     Object.freeze({
         id: 'equities',
         label: 'Equities',
         title: 'Equities',
-        intro: 'No free equity index data licensed for public display has been found: the index owners restrict reproduction of their index values. The charts below are indicative third-party displays of index CFDs, not the official index levels.',
-        indicators: ['sp500'],
+        intro: 'Four US equity benchmarks, followed through the exchange-traded funds that track them. The index owners restrict reproduction of index levels and no free source licenses them for public display, so these are delayed ETF prices displayed by TradingView. A fund’s share price is not its index level; its daily percentage change closely tracks the index’s, except on ex-dividend days.',
+        indicators: [],
         snapshot: ['sp500'],
         defaultChart: null,
         curve: null,
         widgets: Object.freeze([
-            Object.freeze({ symbol: 'FOREXCOM:SPXUSD', title: 'S&P 500 (index CFD)', provider: 'FOREX.com' }),
-            Object.freeze({ symbol: 'FOREXCOM:NSXUSD', title: 'Nasdaq 100 (index CFD)', provider: 'FOREX.com' }),
-            Object.freeze({ symbol: 'FOREXCOM:US30', title: 'Dow Jones Industrial Average (index CFD)', provider: 'FOREX.com' }),
-            Object.freeze({ symbol: 'FOREXCOM:US2000', title: 'Russell 2000 (US small cap 2000 CFD)', provider: 'FOREX.com' })
+            displayQuote('AMEX:SPY', 'S&P 500', 'SPDR S&P 500 ETF Trust (SPY)', null, ETF_NOTE),
+            displayQuote('NASDAQ:QQQ', 'Nasdaq-100', 'Invesco QQQ Trust (QQQ)', null, ETF_NOTE),
+            displayQuote('AMEX:DIA', 'Dow Jones Industrial Average', 'SPDR Dow Jones Industrial Average ETF Trust (DIA)', null, ETF_NOTE),
+            displayQuote('AMEX:IWM', 'Russell 2000', 'iShares Russell 2000 ETF (IWM)', null, ETF_NOTE)
         ])
     })
 ]);

@@ -41,7 +41,7 @@ Important locations:
 - `markets/js/ui/renderOverview.js`: Overview quote groups, shared `renderQuote`, and the data-feed status.
 - `markets/js/ui/detailPanel.js`: One asset-class panel: latest-value table, history chart with ranges, yield curve, third-party widgets.
 - `markets/js/ui/charts.js`: Hand-rolled SVG charts (time series, yield curve, sparkline) with hover and keyboard crosshairs.
-- `markets/js/ui/tradingview.js`: TradingView display-only widget embed (D-010: never read or used in calculations).
+- `markets/js/ui/tradingview.js`: TradingView display-only widgets: the Symbol Info quote (price, change, market status, time) and the 12-month chart (D-010, D-018, D-031: never read or used in calculations). Equities are quoted through ETFs (SPY, QQQ, DIA, IWM), gold as OANDA spot XAU/USD; index levels are not available in TradingView widgets. The cards set `color-scheme: light`, because the frames otherwise follow a dark system preference.
 - `markets/js/ui/math.js`: Mathematical typesetting (`renderMath`, `\( \)` and `\[ \]`): the site-wide notation standard is in `../CLAUDE.md` §6B (DECISIONS.md D-026).
 - `lib/katex/`: Self-hosted KaTeX (pinned, MIT). Not `vendor/`, which `_config.yml` excludes from publication. Pages with maths load its CSS and its `defer` script before their modules.
 - `markets/econometrics/`: Econometrics on the Trading Floor (DECISIONS.md D-027, D-029). The section lives inside `markets/index.html` (`#econometrics`). Each topic's content has one source, its stand-alone page (`<slug>/index.html`), which the Markets page fetches and embeds; old URLs forward into the Markets page (`?topic=<slug>`), and `?view=page` shows the stand-alone page. `index.html` is only a forwarding page. Styles: `econometrics.css`.

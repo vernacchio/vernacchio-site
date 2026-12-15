@@ -58,8 +58,16 @@
                     </p>
                 </div>
                 <p class="markets__as-of" data-overview-notice data-default-text="End-of-day data from official sources, not real-time. Change is measured from the previous observation.">End-of-day data from official sources, not real-time. Change is measured from the previous observation.</p>
-                <p class="markets__analysis-link"><a href="/markets/analysis/">Compare series side by side on the Analysis page →</a></p>
-                <p class="markets__analysis-link"><a href="#econometrics">Learn the methods behind it: Econometrics on the Trading Floor ↓</a></p>
+                <nav class="markets__routes" aria-label="Analysis and learning">
+                    <a class="markets-route markets-route--primary" href="/markets/analysis/">
+                        <span>Compare series on the Analysis page</span>
+                        <svg class="markets-route__arrow markets-route__arrow--across" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    <a class="markets-route markets-route--secondary" href="#econometrics">
+                        <span>Learn the methods: Econometrics on the Trading Floor</span>
+                        <svg class="markets-route__arrow markets-route__arrow--down" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2v11M4 9l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                </nav>
             </div>
 
             <aside class="portfolio-picks" aria-labelledby="portfolio-picks-title">
@@ -95,8 +103,9 @@
             <p>
                 Every figure comes from an official, freely licensed source, chiefly the Federal Reserve
                 Bank of St. Louis (FRED), and shows the date it was observed. Gold and equity indices have
-                no free source licensed for public display yet, so they appear only as clearly labelled
-                third-party charts. Series can be compared, their changes correlated and one regressed on another on the <a href="/markets/analysis/">Analysis page</a>.
+                no free source licensed for public display yet, so their quotes and charts are displayed by
+                TradingView and clearly labelled: spot gold as a dealer quote, and the four US equity
+                benchmarks through the ETFs that track them, whose prices are not index levels. Series can be compared, their changes correlated and one regressed on another on the <a href="/markets/analysis/">Analysis page</a>.
             </p>
         </section>
 

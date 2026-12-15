@@ -5,7 +5,7 @@ import { buildCurveSnapshots, curveSpreads, describeCurveShape, MAX_SNAPSHOT_GAP
 import { h, clear } from './dom.js';
 import { describeMove, DIRECTION_MARKS, formatBasisPoints, formatObservationDate, formatRetrievedAt, formatValue } from './format.js';
 import { hasValue, renderQuote } from './renderOverview.js';
-import { mountTradingViewWidget } from './tradingview.js';
+import { mountTradingViewQuote, mountTradingViewWidget } from './tradingview.js';
 
 export const RANGES = Object.freeze([
     Object.freeze({ id: '1m', label: '1M', days: 31, name: '1 month' }),
@@ -28,7 +28,7 @@ const SOURCE_NOTES = Object.freeze({
     rates: 'Source: Federal Reserve H.15 via FRED (Federal Reserve Bank of St. Louis). End-of-day yields, published the next business day. Spreads are calculated here from same-day observations.',
     fx: 'Source: Federal Reserve H.10 via FRED. Noon buying rates in New York, published weekly with a lag. The broad dollar index is the Fed’s trade-weighted index, not the ICE US Dollar Index (DXY).',
     commodities: 'Source: U.S. Energy Information Administration (EIA) spot prices, via FRED. Each date is the trading day the price refers to.',
-    equities: 'No equity index data source is connected.'
+    equities: 'No equity data source of this site’s own is connected: the quotes below are displayed by TradingView.'
 });
 
 // Change between the first and last observation of a range, in the indicator's convention.
@@ -126,9 +126,11 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
         tbody
     ]);
 
+    // A class with no series of our own (equities) shows only its source note, not an empty table.
+    const ownData = assetClass.indicators.length > 0;
     const tableBlock = h('div', { className: 'detail__table' }, [
-        table,
-        h('p', { className: 'detail__footnote', text: 'Change is measured from the previous published observation. Yields and spreads move in basis points (1 bp = 0.01 percentage points); prices in their own unit and per cent.' }),
+        ownData ? table : null,
+        ownData ? h('p', { className: 'detail__footnote', text: 'Change is measured from the previous published observation. Yields and spreads move in basis points (1 bp = 0.01 percentage points); prices in their own unit and per cent.' }) : null,
         h('p', { className: 'detail__source', text: SOURCE_NOTES[assetClass.id] || '' }),
         assetClass.publication ? h('p', { className: 'detail__source', text: assetClass.publication.long }) : null,
         retrievedNote
@@ -239,10 +241,10 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
     let widgetHost = null;
     if (assetClass.widgets.length) {
         widgetHost = h('div', { className: 'detail-widgets__grid' });
-        panel.appendChild(h('section', { className: 'detail-widgets', 'aria-label': 'Indicative third-party charts' }, [
+        panel.appendChild(h('section', { className: 'detail-widgets', 'aria-labelledby': 'widgets-' + assetClass.id }, [
             h('div', { className: 'detail-widgets__head' }, [
-                h('h3', { text: 'Indicative charts' }),
-                h('p', { text: 'Displayed by TradingView for context only. These are third-party indicative quotes (index CFDs and spot FX quotes), not verified observations, and are never used in any figure or calculation on this site.' })
+                h('h3', { id: 'widgets-' + assetClass.id, text: 'Quotes displayed by TradingView' }),
+                h('p', { text: 'Third-party quotes, shown for context. TradingView displays each price, its change on the day, whether the market is open and the time of the quote. They are not this site’s verified observations and are never read, stored or used in any figure or calculation here.' })
             ]),
             widgetHost
         ]));
@@ -413,10 +415,15 @@ export function createDetailPanel(assetClass, { seriesClient, now = Date.now } =
                 loadCurve();
                 if (widgetHost) {
                     assetClass.widgets.forEach(function (widget) {
-                        const slot = h('figure', { className: 'detail-widget' }, [
-                            h('figcaption', { text: widget.title + ' · indicative, via ' + widget.provider })
+                        const slot = h('figure', { className: 'detail-widget', dataset: { symbol: widget.symbol } }, [
+                            h('figcaption', { className: 'detail-widget__caption' }, [
+                                h('span', { className: 'detail-widget__benchmark', text: widget.benchmark }),
+                                h('span', { className: 'detail-widget__instrument', text: 'Quoted: ' + widget.instrument + (widget.venue ? ' · ' + widget.venue : '') }),
+                                h('span', { className: 'detail-widget__note', text: widget.note })
+                            ])
                         ]);
                         widgetHost.appendChild(slot);
+                        mountTradingViewQuote(slot, widget);
                         mountTradingViewWidget(slot, widget);
                     });
                 }

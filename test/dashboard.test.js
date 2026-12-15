@@ -250,18 +250,65 @@ describe('asset-class tabs and detail panels', () => {
         await startDashboard(document, productionPage('#equities'), { fetchImpl: apiFetch(), now: () => MONDAY });
         const widgets = panel('equities').querySelector('.detail-widgets');
         expect(text(widgets)).toMatch(/TradingView/);
-        expect(text(widgets)).toMatch(/never used in any figure or calculation/);
+        expect(text(widgets)).toMatch(/never read, stored or used in any figure or calculation/);
+        expect(text(widgets)).toMatch(/not this site’s verified observations/);
     });
 
-    it('shows display-only widgets for the S&P 500, Nasdaq 100, Dow and Russell 2000 (W-01 to W-04)', async () => {
+    // The four benchmarks are followed through ETFs (D-031): TradingView cannot show the index
+    // levels in widgets, and an ETF's share price must never be presented as one.
+    const widgetConfig = (slot, kind) => JSON.parse([...slot.querySelectorAll('script')]
+        .find((script) => script.src.includes(kind)).textContent);
+
+    it('quotes the S&P 500, Nasdaq-100, Dow and Russell 2000 through their ETFs, labelled as fund prices (W-01 to W-04)', async () => {
         await startDashboard(document, productionPage('#equities'), { fetchImpl: apiFetch(), now: () => MONDAY });
-        const captions = [...panel('equities').querySelectorAll('.detail-widget figcaption')].map(text);
-        expect(captions).toEqual([
-            'S&P 500 (index CFD) · indicative, via FOREX.com',
-            'Nasdaq 100 (index CFD) · indicative, via FOREX.com',
-            'Dow Jones Industrial Average (index CFD) · indicative, via FOREX.com',
-            'Russell 2000 (US small cap 2000 CFD) · indicative, via FOREX.com'
+        const cards = [...panel('equities').querySelectorAll('.detail-widget')];
+        expect(cards.map((card) => text(card.querySelector('.detail-widget__benchmark'))))
+            .toEqual(['S&P 500', 'Nasdaq-100', 'Dow Jones Industrial Average', 'Russell 2000']);
+        expect(cards.map((card) => card.dataset.symbol)).toEqual(['AMEX:SPY', 'NASDAQ:QQQ', 'AMEX:DIA', 'AMEX:IWM']);
+        expect(cards.map((card) => text(card.querySelector('.detail-widget__instrument')))).toEqual([
+            'Quoted: SPDR S&P 500 ETF Trust (SPY)',
+            'Quoted: Invesco QQQ Trust (QQQ)',
+            'Quoted: SPDR Dow Jones Industrial Average ETF Trust (DIA)',
+            'Quoted: iShares Russell 2000 ETF (IWM)'
         ]);
+        cards.forEach((card) => {
+            expect(text(card.querySelector('.detail-widget__note'))).toMatch(/not the index level/);
+            expect(text(card.querySelector('.detail-widget__note'))).toMatch(/Delayed/);
+            // One quote (price, change, market status, time) and one chart, both of the same instrument.
+            expect(widgetConfig(card, 'symbol-info').symbol).toBe(card.dataset.symbol);
+            expect(widgetConfig(card, 'mini-symbol-overview')).toMatchObject({ symbol: card.dataset.symbol, chartOnly: true });
+        });
+        expect(text(panel('equities').querySelector('.detail__intro'))).toMatch(/not its index level/);
+    });
+
+    it('shows no table of its own for equities, only the statement that none is connected', async () => {
+        await startDashboard(document, productionPage('#equities'), { fetchImpl: apiFetch(), now: () => MONDAY });
+        expect(panel('equities').querySelector('.detail-table')).toBeNull();
+        expect(text(panel('equities').querySelector('.detail__source'))).toMatch(/No equity data source of this site’s own is connected/);
+    });
+
+    it('quotes gold as OANDA spot XAU/USD per troy ounce, never as a benchmark, future or ETF (W-05)', async () => {
+        await startDashboard(document, productionPage('#commodities'), { fetchImpl: apiFetch(), now: () => MONDAY });
+        const card = panel('commodities').querySelector('.detail-widget');
+        expect(card.dataset.symbol).toBe('OANDA:XAUUSD');
+        expect(text(card.querySelector('.detail-widget__instrument'))).toBe('Quoted: Spot gold against the US dollar (XAU/USD) · OANDA');
+        expect(text(card.querySelector('.detail-widget__note'))).toMatch(/per troy ounce.*not the LBMA benchmark price, a futures contract or a gold ETF/);
+        // Gold has no data of our own: no table row pretends otherwise, and the overview still says so.
+        expect(panel('commodities').querySelector('.detail-row[data-indicator="gold"]')).toBeNull();
+        expect(text(quote('gold').querySelector('[data-quote-change]'))).toBe('Not connected');
+    });
+
+    it('keeps TradingView frames light whatever the visitor’s colour scheme, and uncut on phones', () => {
+        const css = readProjectFile('markets/markets.css');
+        expect(css).toMatch(/\.detail-widget\s*\{[^}]*color-scheme: light;/);
+        expect(css).toMatch(/@media \(max-width: 520px\)\s*\{\s*\.detail-widget\s*\{\s*margin: 0 -16px;/);
+    });
+
+    it('never embeds an index level, futures or CFD symbol, and never reads a widget', async () => {
+        const symbols = ASSET_CLASSES.flatMap((assetClass) => assetClass.widgets.map((widget) => widget.symbol));
+        expect(symbols).toEqual(['OANDA:XAUUSD', 'AMEX:SPY', 'NASDAQ:QQQ', 'AMEX:DIA', 'AMEX:IWM']);
+        const embed = readProjectFile('markets/js/ui/tradingview.js');
+        expect(embed).not.toMatch(/contentWindow|contentDocument|postMessage|addEventListener\('message'/);
     });
 
     it('reports history that cannot be loaded without breaking the panel', async () => {
@@ -345,5 +392,34 @@ describe('commodity freshness', () => {
             .toMatch(/^Retrieved by this site 9 Dec 2026, \d\d:\d\d UTC\. This is when the published data was fetched, not when prices were observed\.$/);
         expect(text(detail)).toMatch(/publishes these daily spot prices once a week, normally on Wednesdays/);
         expect(text(detail)).toMatch(/stale after 9 weekdays/);
+    });
+});
+
+describe('routes from the dashboard to Analysis and Econometrics', () => {
+    const html = readProjectFile('markets/index.html');
+    const css = readProjectFile('markets/markets.css');
+
+    it('offers two named buttons: Analysis (primary, across to its page) and Econometrics (secondary, down this page)', () => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const nav = doc.querySelector('nav.markets__routes');
+        expect(nav.getAttribute('aria-label')).toBe('Analysis and learning');
+        const [analysis, learn] = nav.querySelectorAll('a.markets-route');
+        expect(analysis.getAttribute('href')).toBe('/markets/analysis/');
+        expect(analysis.classList.contains('markets-route--primary')).toBe(true);
+        expect(analysis.textContent.trim()).toMatch(/^Compare series on the Analysis page/);
+        expect(learn.getAttribute('href')).toBe('#econometrics');
+        expect(learn.classList.contains('markets-route--secondary')).toBe(true);
+        expect(learn.textContent.trim()).toMatch(/^Learn the methods: Econometrics on the Trading Floor/);
+        // The arrows are decoration: across for another page, down for this one.
+        expect(analysis.querySelector('svg.markets-route__arrow--across').getAttribute('aria-hidden')).toBe('true');
+        expect(learn.querySelector('svg.markets-route__arrow--down').getAttribute('aria-hidden')).toBe('true');
+        expect(doc.querySelector('#econometrics')).not.toBeNull();
+    });
+
+    it('styles them in the site palette with visible focus, and no blue link colour left', () => {
+        expect(css).toMatch(/\.markets-route:focus-visible\s*\{\s*outline: 2px solid #2f2d2d;/);
+        expect(css).toMatch(/\.markets-route\s*\{[^}]*min-height: 2\.75rem;/);
+        expect(css).not.toMatch(/\.markets__analysis-link/);
+        expect(css).not.toMatch(/\.detail-chart__analyse[^{]*\{[^}]*#1f5f9e/);
     });
 });

@@ -129,8 +129,8 @@ describe('the section in the Markets page', () => {
         }
         expect(doc.querySelectorAll('[role="tab"][data-tab]')).toHaveLength(5);
         expect(doc.querySelector('[data-portfolio-dialog]')).not.toBeNull();
-        expect(doc.querySelector('.markets__analysis-link a[href="/markets/analysis/"]')).not.toBeNull();
-        expect(doc.querySelector('.markets__analysis-link a[href="#econometrics"]')).not.toBeNull();
+        expect(doc.querySelector('.markets__routes a.markets-route--primary[href="/markets/analysis/"]')).not.toBeNull();
+        expect(doc.querySelector('.markets__routes a.markets-route--secondary[href="#econometrics"]')).not.toBeNull();
         expect(section.id).toBe('econometrics');
     });
 

@@ -807,27 +807,83 @@ a.quote:hover {
 
 .detail-widgets__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
     gap: 1rem;
     margin-top: 0.85rem;
 }
 
 .detail-widget {
+    /* The site is light only. TradingView's frames follow the visitor's colour-scheme
+       preference over their colorTheme setting, so the frames are told it is light. */
+    color-scheme: light;
+    min-width: 0;
     margin: 0;
-    padding: 0.75rem;
+    padding: 1rem 1rem 0.75rem;
     border: 1px solid rgba(73, 71, 71, 0.12);
     border-radius: 8px;
     background: #fffdf9;
 }
 
-.detail-widget figcaption {
-    margin-bottom: 0.35rem;
-    color: #77716a;
-    font-size: 0.72rem;
+/* Our label above TradingView's quote: the benchmark, the instrument actually quoted, and
+   what that instrument is not. */
+.detail-widget__caption {
+    display: grid;
+    gap: 0.2rem;
+    padding-bottom: 0.65rem;
+    border-bottom: 1px solid rgba(73, 71, 71, 0.1);
 }
 
-.detail-widget .tradingview-widget-container {
-    min-height: 220px;
+.detail-widget__benchmark {
+    color: #2f2d2d;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.12rem;
+}
+
+.detail-widget__instrument {
+    color: #5f5a54;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.detail-widget__note {
+    color: #77716a;
+    font-size: 0.74rem;
+    line-height: 1.45;
+}
+
+/* Heights reserved for the frames TradingView injects, so the page does not jump. */
+.detail-widget .tradingview-quote {
+    min-height: 190px;
+}
+
+.detail-widget .tradingview-chart {
+    min-height: 160px;
+}
+
+/* On narrow screens TradingView's frames take the card's full width: its quote line (price,
+   change and percentage) does not wrap and would otherwise be cut off. */
+@media (max-width: 600px) {
+    .detail-widget {
+        padding: 0.9rem 0 0.5rem;
+    }
+
+    .detail-widget__caption {
+        margin: 0 0.9rem;
+    }
+}
+
+/* Phones: the cards run to the screen edges (the page keeps 16 px each side below 520 px). */
+@media (max-width: 520px) {
+    .detail-widget {
+        margin: 0 -16px;
+        border-right: 0;
+        border-left: 0;
+        border-radius: 0;
+    }
+
+    .detail-widget__caption {
+        margin: 0 16px;
+    }
 }
 
 .stock-pick {
@@ -1296,16 +1352,130 @@ a.quote:hover {
 
 /* Analysis page (/markets/analysis/, M3.1) */
 
-.markets__analysis-link,
-.detail-chart__analyse {
-    display: inline-block;
-    margin-top: 0.45rem;
-    font-size: 0.82rem;
+/* Routes out of the dashboard: the Analysis page (primary, a separate tool) and the
+   Econometrics section further down this page (secondary). Square-shouldered, not pills;
+   the arrow says where each goes: across to another page, or down this one. */
+.markets__routes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
 }
 
-.markets__analysis-link a,
+.markets-route {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    padding: 0 1rem 0 1.1rem;
+    border: 1px solid #2f2d2d;
+    border-radius: 6px;
+    color: #2f2d2d;
+    font-size: 0.88rem;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    line-height: 1.25;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.markets-route--primary {
+    background: #2f2d2d;
+    color: #f6efe4;
+}
+
+.markets-route--primary:hover {
+    background: #494747;
+    border-color: #494747;
+}
+
+.markets-route--secondary {
+    border-color: rgba(47, 45, 45, 0.4);
+    background: transparent;
+}
+
+.markets-route--secondary:hover {
+    border-color: #2f2d2d;
+    background: rgba(73, 71, 71, 0.06);
+}
+
+.markets-route__arrow {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    transition: transform 0.18s ease;
+}
+
+.markets-route:hover .markets-route__arrow--across {
+    transform: translateX(3px);
+}
+
+.markets-route:hover .markets-route__arrow--down {
+    transform: translateY(3px);
+}
+
+.markets-route:focus-visible {
+    outline: 2px solid #2f2d2d;
+    outline-offset: 3px;
+}
+
+/* The per-chart route to the Analysis page: the same shape, smaller and quieter. */
 .detail-chart__analyse {
-    color: #1f5f9e;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-top: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid rgba(47, 45, 45, 0.3);
+    border-radius: 6px;
+    color: #2f2d2d;
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.detail-chart__analyse:hover {
+    border-color: #2f2d2d;
+    background: rgba(73, 71, 71, 0.06);
+}
+
+.detail-chart__analyse:focus-visible {
+    outline: 2px solid #2f2d2d;
+    outline-offset: 3px;
+}
+
+/* Links inside "About the data" prose: charcoal, underlined, like the rest of the site. */
+.markets__context a {
+    color: #2f2d2d;
+    text-decoration-color: rgba(47, 45, 45, 0.4);
+    text-underline-offset: 3px;
+}
+
+.markets__context a:hover {
+    text-decoration-color: currentColor;
+}
+
+@media (max-width: 600px) {
+    .markets__routes {
+        flex-direction: column;
+    }
+
+    .markets-route {
+        justify-content: space-between;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .markets-route,
+    .markets-route__arrow,
+    .detail-chart__analyse {
+        transition: none;
+    }
+
+    .markets-route:hover .markets-route__arrow {
+        transform: none;
+    }
 }
 
 .analysis__intro h1 {
