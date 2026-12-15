@@ -9,10 +9,6 @@
     top: 0;
 }
 
-.markets-page .navbar__links.active {
-    color: #494747;
-}
-
 .visually-hidden {
     position: absolute;
     width: 1px;

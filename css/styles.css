@@ -65,11 +65,40 @@ body {
     transition: all 0.3s ease;
 }
 
-/* optional: slight background to make it pop on hover (same tone as button hover) */
-.navbar__links:hover,
-.navbar__links.active {
-    background: #c7c7c7;   /* same as .button:hover background */
+/* Hover gives a light background. The current page is marked only by aria-current="page"
+   (announced by screen readers), with no persistent visual state, so the four sections
+   always look the same whichever page is open. */
+.navbar__links:hover {
+    background: #c7c7c7;
     border-radius: 4px;
+}
+
+/* Keyboard focus: a beige ring that stands out against the charcoal bar. */
+.navbar__links:focus-visible {
+    outline: 2px solid #f3dfc1;
+    outline-offset: -2px;
+    border-radius: 4px;
+}
+
+/* Desktop: logo | menu | right-hand slot. The menu sits in its own centred column, so its
+   position does not depend on whether a page has the Sign Up button on the right. */
+@media screen and (min-width: 969px) {
+    .navbar__container {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+    }
+
+    #navbar__logo {
+        justify-self: start;
+    }
+
+    .navbar__menu {
+        margin: 0;
+    }
+
+    .navbar__btn.desktop {
+        justify-self: end;
+    }
 }
 .navbar__btn {
     display: flex;
