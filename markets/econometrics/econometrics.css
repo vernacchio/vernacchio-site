@@ -771,6 +771,28 @@
     overflow-x: clip;
 }
 
+/* While two panels travel side by side the stage is a window: both axes are clipped, and its
+   height is held (inline min-height) at the outgoing panel's visible part. */
+/* A prepared topic waiting in the window: laid out, but taking no space and never seen. */
+.learn__panel[data-standby] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.learn__stage.is-moving {
+    overflow: clip;
+}
+
+.learn__stage.is-moving > .learn__panel {
+    will-change: transform, opacity;
+}
+
 .learn__panel {
     padding-top: 1.75rem;
 }
@@ -901,5 +923,32 @@
     .learn__strip-link,
     .learn__arrow svg {
         transition: none;
+    }
+}
+
+/* Progressive reveal of a page's main sections (markets/js/ui/reveal.js). Hidden only once the
+   script has armed it, so content stays visible without JavaScript or an observer. */
+[data-reveal] {
+    transition: opacity 480ms ease-out, transform 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-reveal="pending"] {
+    opacity: 0;
+    transform: translateY(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-reveal],
+    [data-reveal="pending"] {
+        opacity: 1;
+        transform: none;
+        transition: none;
+    }
+}
+
+@media print {
+    [data-reveal="pending"] {
+        opacity: 1;
+        transform: none;
     }
 }

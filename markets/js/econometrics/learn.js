@@ -7,8 +7,11 @@
 //   It is fetched when the topic is first opened, its lesson is embedded (headings moved down
 //   two levels to sit under the Markets page's h1 and this section's h2), and the existing
 //   renderMath and mountLabs run on it. Nothing is rewritten or duplicated.
-// - Only the open topic is in the document. Others are kept, detached, in a cache, so a topic's
-//   generic section ids (#question) never collide and its experiment keeps its state.
+// - Only the open topic is shown. Others are kept, detached, in a cache, so a topic's generic
+//   section ids (#question) never collide and its experiment keeps its state. The one exception
+//   is the next topic, prepared while idle and waiting in the window, inert and invisible.
+// - Panels move like a horizontal track: the outgoing panel slides its full width out as the
+//   incoming one slides in from the other side (DECISIONS.md D-029 addendum).
 // - URL state: ?topic=<id>. The hash belongs to the dashboard's tabs (#rates), so it is kept when
 //   it names a tab and otherwise set to #econometrics. Choosing a topic adds a history entry;
 //   back and forward move between topics.
@@ -17,6 +20,7 @@
 import { parseRoute } from '../dashboard.js';
 import { h } from '../ui/dom.js';
 import { loadKatex, renderMath } from '../ui/math.js';
+import { revealNow, revealOnScroll } from '../ui/reveal.js';
 import { mountLabs } from './page.js';
 import { SECTION, TOPIC_PARAM, topicById, topicHref, TOPICS } from './topics.js';
 
@@ -199,12 +203,15 @@ export function startLearnSection(root = document, {
             .then(function (results) {
                 const lesson = extractLesson(results[0], topic, doc);
                 panel.replaceChildren(lesson, pagerFor(id));
+                panel.loaded = true;
                 if (panel.isConnected) finishPanel(panel);
+                else typesetWhenIdle(panel);
                 return panel;
             })
             .catch(function (error) {
                 console.error('Unable to load the topic "' + id + '".', error);
                 panel.failed = true;
+                panel.loaded = true;
                 panel.replaceChildren(h('p', { className: 'learn__status', role: 'status' }, [
                     'This topic could not be loaded here. ',
                     h('a', { href: topic.path + '?view=page', text: 'Open ' + topic.title + ' as a separate page' }), '.'
@@ -214,14 +221,51 @@ export function startLearnSection(root = document, {
         return panel;
     }
 
+    // A prefetched topic is typeset while the browser is idle, before it is opened, so opening it
+    // only moves the panels: typesetting ~100 expressions on the click would delay the slide.
+    function typeset(panel) {
+        if (panel.typeset) return;
+        panel.typeset = true;
+        renderMath(panel);
+    }
+
+    function typesetWhenIdle(panel) {
+        const win = doc.defaultView || globalThis;
+        const later = typeof win.requestIdleCallback === 'function'
+            ? function (task) { win.requestIdleCallback(task, { timeout: 2000 }); }
+            : function (task) { setTimeout(task, 0); };
+        later(function () {
+            typeset(panel);
+            standBy(panel);
+        });
+    }
+
+    // A prepared topic waits inside the window, laid out but invisible, inert and hidden from
+    // assistive technology, so its first appearance does not pay for laying out the whole lesson.
+    function standBy(panel) {
+        if (panel.isConnected || panel.failed || current === panel.dataset.learnPanel) return;
+        panel.setAttribute('data-standby', '');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.inert = true;
+        stage.appendChild(panel);
+        void panel.offsetHeight; // lay it out now, while idle
+    }
+
     function finishPanel(panel) {
         if (panel.finished || !panel.querySelector('article')) return;
         panel.finished = true;
-        renderMath(panel);
+        typeset(panel);
         mountLabs(panel);
+        // Each main section fades in once as it scrolls into view; the first is shown at once.
+        revealOnScroll(panel.querySelectorAll('.lesson__section'), { reducedMotion: reducedMotion });
     }
 
     function attach(panel) {
+        if (panel.hasAttribute('data-standby')) {
+            panel.removeAttribute('data-standby');
+            panel.removeAttribute('aria-hidden');
+            panel.inert = false;
+        }
         if (panel === intro) intro.hidden = false;
         else if (!panel.isConnected) stage.appendChild(panel);
         finishPanel(panel);
@@ -235,33 +279,63 @@ export function startLearnSection(root = document, {
         else panel.remove();
     }
 
-    // Slides the outgoing panel out and the incoming one in. Cleanup runs on a timer rather than on
-    // the animation's promise, and a panel that comes back while still leaving simply stops leaving,
-    // so quick back-and-forth can never remove the panel being shown.
+    // Panels move like pages on a horizontal track: the outgoing panel travels its full width out of
+    // the window while the incoming one travels in from the other side, with a gutter between them.
+    // Only the two panels involved are laid out side by side, and only while moving: a permanent
+    // track would make the window as tall as the tallest panel and keep every topic in the page.
+    // Cleanup runs on a timer rather than on the animation's promise, and a panel that comes back
+    // while still leaving simply stops leaving, so quick back-and-forth never loses the panel shown.
     const DURATION = 280;
+    const GUTTER = 48;
+    const EASING = 'cubic-bezier(0.45, 0, 0.15, 1)';
     let leavingTimer = 0;
     function settleLeaving(keep) {
         if (!leaving) return;
         clearTimeout(leavingTimer);
         const panel = leaving;
         leaving = null;
+        stage.classList.remove('is-moving');
+        stage.style.removeProperty('min-height');
         if (typeof panel.getAnimations === 'function') panel.getAnimations().forEach(function (a) { a.cancel(); });
         if (panel === keep) panel.removeAttribute('data-leaving');
         else detach(panel);
     }
 
+    function offset(sign) {
+        return 'translateX(calc(' + (sign > 0 ? '100% + ' : '-100% - ') + GUTTER + 'px))';
+    }
+
+    // Where a panel sits now, relative to the window, when a slide is reversed mid-way.
+    function positionOf(panel) {
+        if (!panel || !panel.isConnected || panel.hidden) return null;
+        return panel.getBoundingClientRect().left - stage.getBoundingClientRect().left;
+    }
+
     function animate(incoming, outgoing, direction) {
+        // A new choice during a slide continues from where the panels are, rather than jumping back.
+        const interrupted = Boolean(leaving);
+        const incomingFrom = interrupted ? positionOf(incoming) : null;
+        const outgoingFrom = interrupted ? positionOf(outgoing) : null;
         settleLeaving(incoming);
-        if (reducedMotion() || typeof incoming.animate !== 'function' || !outgoing || outgoing === incoming) {
+        const outgoingShown = outgoing && outgoing !== incoming && outgoing.isConnected && !outgoing.hidden;
+        if (reducedMotion() || typeof incoming.animate !== 'function' || !outgoingShown) {
             if (outgoing && outgoing !== incoming) detach(outgoing);
             return;
         }
         leaving = outgoing;
+        // Hold the window open at the outgoing panel's visible height while it travels, so it neither
+        // spills over the page below nor disappears abruptly when the incoming panel is shorter.
+        const viewport = doc.defaultView.innerHeight || 0;
+        const visible = Math.min(outgoing.offsetHeight, Math.max(0, viewport - stage.getBoundingClientRect().top));
+        stage.style.minHeight = Math.round(visible) + 'px';
+        stage.classList.add('is-moving');
         outgoing.setAttribute('data-leaving', '');
-        const distance = 56 * direction;
-        const timing = { duration: DURATION, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)', fill: 'forwards' };
-        outgoing.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(' + (-distance) + 'px)', opacity: 0 }], timing);
-        incoming.animate([{ transform: 'translateX(' + distance + 'px)', opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: DURATION, easing: timing.easing });
+        const startOut = outgoingFrom === null ? 'translateX(0)' : 'translateX(' + Math.round(outgoingFrom) + 'px)';
+        const startIn = incomingFrom === null ? offset(direction) : 'translateX(' + Math.round(incomingFrom) + 'px)';
+        outgoing.animate([{ transform: startOut, opacity: 1 }, { transform: offset(-direction), opacity: 0.4 }],
+            { duration: DURATION, easing: EASING, fill: 'forwards' });
+        incoming.animate([{ transform: startIn, opacity: incomingFrom === null ? 0.4 : 1 }, { transform: 'translateX(0)', opacity: 1 }],
+            { duration: DURATION, easing: EASING });
         leavingTimer = setTimeout(function () { settleLeaving(null); }, DURATION + 40);
     }
 
@@ -277,6 +351,11 @@ export function startLearnSection(root = document, {
         }
     }
 
+    // The strip, URL and announcement change at once; the panels move once the incoming topic's
+    // content is ready (it is normally prefetched), or after 400 ms with its loading line, so the
+    // reader sees the lesson arrive rather than a placeholder. A newer choice supersedes an older one.
+    let showToken = 0;
+    const WAIT_FOR_CONTENT = 400;
     function show(id, { push = false, animated = true, focus = true, reveal = true } = {}) {
         if (!SEQUENCE.includes(id)) id = INTRO;
         if (id === current) return Promise.resolve(panels.get(id));
@@ -284,20 +363,29 @@ export function startLearnSection(root = document, {
         const outgoing = panels.get(current);
         const incoming = panelFor(id);
         current = id;
+        const token = ++showToken;
         if (push && history && history.pushState) history.pushState({ learn: id }, '', urlFor(location.href, id));
-        attach(incoming);
-        if (animated) animate(incoming, outgoing, direction);
-        else {
-            settleLeaving(incoming);
-            if (outgoing && outgoing !== incoming) detach(outgoing);
-        }
         updateControls();
         announcer.textContent = 'Showing ' + describe(id) + '.';
-        if (reveal) revealTop();
-        const settle = incoming.ready || Promise.resolve(incoming);
+
+        const move = function () {
+            if (token !== showToken) return;
+            if (reveal) revealTop();
+            attach(incoming);
+            if (animated) animate(incoming, outgoing, direction);
+            else {
+                settleLeaving(incoming);
+                if (outgoing && outgoing !== incoming) detach(outgoing);
+            }
+        };
+        const moved = animated && incoming.ready && !incoming.loaded
+            ? Promise.race([incoming.ready, new Promise(function (resolve) { setTimeout(resolve, WAIT_FOR_CONTENT); })]).then(move)
+            : Promise.resolve(move());
+
+        const settle = Promise.all([moved, incoming.ready]).then(function () { return incoming; });
         if (focus) {
             settle.then(function () {
-                if (current !== id) return;
+                if (current !== id || !incoming.isConnected) return;
                 const target = id === INTRO ? intro : incoming.querySelector('.lesson__header h3') || incoming;
                 if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
                 target.focus({ preventScroll: true });
@@ -364,8 +452,12 @@ export function startLearnSection(root = document, {
         const observer = new IntersectionObserver(function (entries) {
             if (!entries.some(function (entry) { return entry.isIntersecting; })) return;
             observer.disconnect();
+            // Every topic page is fetched (small); the panel next to the current one is also built
+            // and typeset while idle, so opening it only moves the panels.
             TOPICS.forEach(function (topic) { fetchPage(topic).catch(function () {}); });
             loadKatex({ doc: doc }).catch(function () {});
+            const next = neighbour(current, 1);
+            if (next && next !== INTRO) panelFor(next);
         });
         observer.observe(section);
     }
@@ -380,6 +472,7 @@ export function startLearnSection(root = document, {
         show(initial, { animated: false, focus: false, reveal: false }).then(function (panel) {
             const hash = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
             const anchor = hash && panel.querySelector('[id="' + hash.replace(/"/g, '') + '"]');
+            if (anchor) revealNow(anchor);
             const target = anchor || section;
             if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ block: 'start' });
         });

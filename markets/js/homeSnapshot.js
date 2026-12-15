@@ -5,6 +5,8 @@ import { createFailedResults, MarketDataClient } from './data/marketDataClient.j
 import { daysBefore, SeriesClient, seriesEndpointFor } from './data/seriesClient.js';
 import { resolveEndpoint } from './dashboard.js';
 import { renderSparkline } from './ui/charts.js';
+import { canCount, countUp, holdAtStart, whenVisible } from './ui/countUp.js';
+import { formatValue } from './ui/format.js';
 import { describeObservedRange, renderQuote } from './ui/renderOverview.js';
 
 const SPARK_ID = 'us10y';
@@ -33,6 +35,7 @@ export async function startHomeSnapshot(root = document, location = globalThis.l
         if (result) renderQuote(element, result);
     });
     if (status) status.textContent = describeObservedRange(results) || 'Data temporarily unavailable';
+    countHeadlines(root, quotes, byId);
 
     const spark = root.querySelector('[data-home-spark]');
     if (spark && endpoint) {
@@ -48,4 +51,24 @@ export async function startHomeSnapshot(root = document, location = globalThis.l
         }
     }
     return results;
+}
+
+// The headline figures count up from zero once, when the snapshot is first on screen. Only fresh
+// observations count; stale, missing and failed values are shown as they are. Each link's
+// aria-label already carries the final value, so screen readers never hear the intermediate figures.
+function countHeadlines(root, quotes, byId) {
+    const win = root.defaultView || (root.ownerDocument && root.ownerDocument.defaultView) || globalThis.window;
+    if (!canCount(win) || !win || typeof win.IntersectionObserver !== 'function') return;
+    const figures = quotes.map(function (element) {
+        const result = byId.get(element.dataset.indicator);
+        const valueElement = element.querySelector('[data-quote-value]');
+        if (!valueElement || !result || result.status !== 'success' || !Number.isFinite(result.value)) return null;
+        return { element: valueElement, value: result.value, format: function (value) { return formatValue(result.meta, value); } };
+    }).filter(Boolean);
+    if (!figures.length) return;
+    figures.forEach(function (figure) { holdAtStart(figure.element, figure.value, figure.format); });
+    const area = quotes[0].closest('ul, ol') || quotes[0];
+    whenVisible(area, function () {
+        figures.forEach(function (figure) { countUp(figure.element, figure.value, figure.format, { win: win }); });
+    }, { win: win });
 }

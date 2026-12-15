@@ -4,6 +4,7 @@
 import { h } from '../ui/dom.js';
 import { renderMath } from '../ui/math.js';
 import { neighbours, SECTION, topicById, TOPICS } from './topics.js';
+import { revealOnScroll } from '../ui/reveal.js';
 
 // "Topic 1 of 5" and the ordered list of topics, with the current one marked.
 export function renderJourney(container, currentId) {
@@ -55,6 +56,7 @@ export function startLearningPage(root = document) {
     renderJourney(root.querySelector('[data-journey]'), topicId);
     renderPager(root.querySelector('[data-pager]'), topicId);
     renderMath(main);
+    if (main) revealOnScroll(main.querySelectorAll('.lesson__section'));
     return topicId;
 }
 
