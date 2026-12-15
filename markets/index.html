@@ -8,6 +8,7 @@
     <title>Markets – Vernacch.io</title>
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="stylesheet" href="/markets/econometrics/econometrics.css" />
     <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
     <script src="https://kit.fontawesome.com/fcc846d5ca.js" crossorigin="anonymous"></script>
 </head>
@@ -58,7 +59,7 @@
                 </div>
                 <p class="markets__as-of" data-overview-notice data-default-text="End-of-day data from official sources, not real-time. Change is measured from the previous observation.">End-of-day data from official sources, not real-time. Change is measured from the previous observation.</p>
                 <p class="markets__analysis-link"><a href="/markets/analysis/">Compare series side by side on the Analysis page →</a></p>
-                <p class="markets__analysis-link"><a href="/markets/econometrics/">Learn the methods behind it: Econometrics on the Trading Floor →</a></p>
+                <p class="markets__analysis-link"><a href="#econometrics">Learn the methods behind it: Econometrics on the Trading Floor ↓</a></p>
             </div>
 
             <aside class="portfolio-picks" aria-labelledby="portfolio-picks-title">
@@ -97,6 +98,75 @@
                 no free source licensed for public display yet, so they appear only as clearly labelled
                 third-party charts. Series can be compared, their changes correlated and one regressed on another on the <a href="/markets/analysis/">Analysis page</a>.
             </p>
+        </section>
+
+        <section class="learn" id="econometrics" data-learn aria-labelledby="learn-title">
+            <header class="learn__head" data-learn-head>
+                <p class="markets__eyebrow">Learn</p>
+                <h2 id="learn-title" class="learn__title">Econometrics on the Trading Floor</h2>
+                <div class="learn__controls" data-learn-controls hidden></div>
+            </header>
+
+            <div class="learn__stage" data-learn-stage>
+                <div class="learn__panel learn__panel--intro" data-learn-panel="intro" role="region" aria-label="Introduction">
+                    <p class="learn__lead">
+                        The methods taught in university econometrics, and why people who work in financial markets use them.
+                        Each topic starts from a question a trading desk asks, builds the idea from intuition to the mathematics,
+                        lets you experiment with it, applies it to market data, and ends with when it can mislead you.
+                    </p>
+
+                    <div class="learn__intro">
+                        <section class="learn__topics" aria-labelledby="learn-topics">
+                            <h3 id="learn-topics" class="learn__heading">Topics</h3>
+                            <h4 class="hub__phase">Core econometrics</h4>
+                            <ol class="hub__topics" data-hub-topics>
+                                <li class="hub__topic">
+                                    <a href="/markets/econometrics/regression/" data-learn-go="regression">
+                                        <span class="hub__number">1</span>
+                                        <span class="hub__text">
+                                            <span class="hub__title">Introduction to regression</span>
+                                            <span class="hub__question">When one thing changes, how much does another tend to change with it?</span>
+                                        </span>
+                                    </a>
+                                </li>
+                            </ol>
+                        </section>
+
+                        <section class="learn__difference" aria-labelledby="learn-difference">
+                            <h3 id="learn-difference" class="learn__heading">How this differs from the Analysis page</h3>
+                            <p>
+                                The <a href="/markets/analysis/">Analysis page</a> answers <em>what is the statistical relationship between the
+                                markets I choose?</em> It is where you run comparisons, correlations and regressions on series of your choice.
+                            </p>
+                            <p>
+                                This section answers <em>why does this method matter to someone working in markets, and when should it not be
+                                trusted?</em> It teaches each method with chosen examples and controlled experiments, and links to the Analysis
+                                page when you are ready to try the method on your own choice of markets.
+                            </p>
+                        </section>
+                    </div>
+
+                    <section class="learn__how" aria-labelledby="learn-how">
+                        <h3 id="learn-how" class="learn__heading">How each topic works</h3>
+                        <p>
+                            Every topic follows the same path, though not always under these headings: the question; where it arises on
+                            a trading desk; the intuition; the mathematics, with every symbol defined; an experiment; the method on
+                            market data; how to read the result; where the method misleads; how professionals use and extend it; and
+                            where to go next.
+                        </p>
+                        <p>
+                            Experiments that use simulated or constructed data say so on the figure itself. Market data come from the
+                            Federal Reserve Bank of St. Louis (FRED), with their source and dates shown. No result here is a forecast
+                            or a trading signal.
+                        </p>
+                    </section>
+
+                    <p class="learn__feedback">
+                        Is something unclear, or is there a method you would like explained?
+                        <a href="/contact/">Send feedback <span aria-hidden="true">→</span></a>
+                    </p>
+                </div>
+            </div>
         </section>
 
         <p class="markets__feedback">

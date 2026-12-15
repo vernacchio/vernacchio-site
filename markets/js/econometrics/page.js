@@ -11,7 +11,7 @@ export function renderJourney(container, currentId) {
     const current = topicById(currentId);
     const children = [
         h('p', { className: 'journey__title' }, [
-            h('a', { href: SECTION.path, text: SECTION.title }),
+            h('a', { href: SECTION.home, text: SECTION.title }),
             current ? h('span', { className: 'journey__position', text: ' · Topic ' + current.number + ' of ' + TOPICS.length }) : null
         ]),
         h('ol', { className: 'journey__list' }, TOPICS.map(function (topic) {
@@ -41,7 +41,7 @@ export function renderPager(container, currentId) {
     container.replaceChildren.apply(container, [
         link(near.previous, 'previous'),
         link(near.next, 'next'),
-        h('a', { className: 'pager__link pager__link--hub', href: SECTION.path }, [
+        h('a', { className: 'pager__link pager__link--hub', href: SECTION.home }, [
             h('span', { className: 'pager__label', text: 'All topics' }),
             h('span', { className: 'pager__title', text: SECTION.title })
         ])

@@ -1,12 +1,24 @@
 // Econometrics on the Trading Floor: the published topics, in reading order (ROADMAP.md M8;
-// DECISIONS.md D-027). This list drives the journey bar on every topic page and is checked
-// against the hub page by the tests. Only finished topics are listed: the plan for later
+// DECISIONS.md D-027, D-029). This list drives the topic strip in the Markets page, the journey
+// bar on stand-alone topic pages, and is checked against the Markets page's topic list by the tests. Only finished topics are listed: the plan for later
 // topics lives in ROADMAP.md, not on the site.
 
+// path: the URL prefix of the stand-alone topic pages (the single source of each topic's content).
+// home: where the section lives, inside the Markets page.
 export const SECTION = Object.freeze({
     title: 'Econometrics on the Trading Floor',
-    path: '/markets/econometrics/'
+    path: '/markets/econometrics/',
+    home: '/markets/#econometrics'
 });
+
+// The query parameter that names the open topic on the Markets page: /markets/?topic=regression.
+// The URL hash belongs to the dashboard's tabs (#rates), so topic state lives in the query string.
+export const TOPIC_PARAM = 'topic';
+
+// A link that opens a topic (or, with null, the section's introduction) inside the Markets page.
+export function topicHref(id) {
+    return '/markets/' + (id ? '?' + TOPIC_PARAM + '=' + encodeURIComponent(id) : '') + '#econometrics';
+}
 
 export const PHASES = Object.freeze({
     1: 'Core econometrics'

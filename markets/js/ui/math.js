@@ -153,3 +153,29 @@ export function texText(text) {
         return '\\' + character;
     });
 }
+
+// Loads KaTeX on demand, for pages that only sometimes show mathematics (the Markets page loads it
+// when an econometrics topic is opened, so the dashboard never waits for it). Pages whose own markup
+// contains mathematics keep loading KaTeX statically, as CLAUDE.md §6B requires. Resolves once both
+// the stylesheet and the script are ready; resolves at once if KaTeX is already present.
+let katexLoading = null;
+export function loadKatex({ doc = globalThis.document, base = '/lib/katex/' } = {}) {
+    if (engine()) return Promise.resolve(engine());
+    if (katexLoading) return katexLoading;
+    const load = function (element) {
+        return new Promise(function (resolve, reject) {
+            element.addEventListener('load', resolve, { once: true });
+            element.addEventListener('error', function () { reject(new Error('Could not load ' + (element.src || element.href))); }, { once: true });
+            doc.head.appendChild(element);
+        });
+    };
+    const style = doc.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = base + 'katex.min.css';
+    const script = doc.createElement('script');
+    script.src = base + 'katex.min.js';
+    katexLoading = Promise.all([load(style), load(script)])
+        .then(function () { return engine(); })
+        .catch(function (error) { katexLoading = null; throw error; });
+    return katexLoading;
+}

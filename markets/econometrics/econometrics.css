@@ -1,7 +1,9 @@
-/* Econometrics on the Trading Floor (DECISIONS.md D-027): the hub, topic pages and their experiments.
+/* Econometrics on the Trading Floor (DECISIONS.md D-027, D-029): the section in the Markets page, the stand-alone
+   topic pages and their experiments. Embedded topics have their headings two levels lower (h3, h4), hence :is().
    Builds on markets.css (layout, eyebrow, tables, buttons, mathematics). One reading column; experiments may be wider. */
 
-.lesson {
+.lesson,
+.learn {
     --lesson-column: 46rem;
     color: #3f3c39;
 }
@@ -23,7 +25,7 @@
     padding: 0.5rem 0 0.5rem;
 }
 
-.lesson__header h1 {
+.lesson__header :is(h1, h3) {
     margin-top: 0.35rem;
     font-family: Georgia, "Times New Roman", serif;
     font-size: clamp(1.9rem, 4vw, 2.6rem);
@@ -87,7 +89,7 @@
     text-transform: uppercase;
 }
 
-.lesson__section h2 {
+.lesson__section :is(h2, h4) {
     margin-top: 0.3rem;
     font-family: Georgia, "Times New Roman", serif;
     font-size: 1.45rem;
@@ -623,4 +625,281 @@
 .journey__number {
     margin-right: 0.35rem;
     color: #766b5d;
+}
+
+/* ---- The section inside the Markets page (D-029) ----
+   Vertical page, horizontal movement only between the introduction and the topics. */
+
+.learn {
+    margin-top: 3.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(73, 71, 71, 0.2);
+    scroll-margin-top: 5.5rem;
+}
+
+.learn__head {
+    touch-action: pan-y;
+}
+
+.learn__title {
+    margin-top: 0.4rem;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(1.6rem, 3.2vw, 2.2rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: #2f2d2d;
+}
+
+.learn__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin-top: 1.1rem;
+    border-bottom: 1px solid rgba(73, 71, 71, 0.18);
+}
+
+.learn__controls[hidden] {
+    display: none;
+}
+
+.learn__strip {
+    position: relative;
+    min-width: 0;
+}
+
+.learn__strip ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 2rem;
+    padding: 0;
+    list-style: none;
+}
+
+.learn__strip-link {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.55rem 0 0.75rem;
+    color: #766b5d;
+    font-size: 0.95rem;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.learn__strip-number {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.05rem;
+}
+
+.learn__strip-link:hover,
+.learn__strip-link[aria-current="true"] {
+    color: #2f2d2d;
+}
+
+.learn__strip-link:focus-visible,
+.learn__arrow:focus-visible {
+    outline: 2px solid #1f5f9e;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+/* The current item is marked by a rule under it (shape, not only colour), which slides between items. */
+.learn__indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 2px;
+    width: 0;
+    background: #2f2d2d;
+    transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+    pointer-events: none;
+}
+
+.learn__steps {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    padding-bottom: 0.3rem;
+}
+
+.learn__count {
+    margin-right: 0.5rem;
+    color: #766b5d;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.learn__arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #2f2d2d;
+    cursor: pointer;
+}
+
+.learn__arrow svg {
+    transition: transform 0.2s ease;
+}
+
+.learn__arrow--next:hover:not([aria-disabled="true"]) svg {
+    transform: translateX(3px);
+}
+
+.learn__arrow--previous:hover:not([aria-disabled="true"]) svg {
+    transform: translateX(-3px);
+}
+
+.learn__arrow[aria-disabled="true"] {
+    color: rgba(73, 71, 71, 0.28);
+    cursor: default;
+}
+
+/* The stage holds the open panel; a leaving panel overlays it while it slides out. */
+.learn__stage {
+    position: relative;
+    overflow-x: clip;
+}
+
+.learn__panel {
+    padding-top: 1.75rem;
+}
+
+.learn__panel[data-leaving] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+}
+
+.learn__panel:focus,
+.learn__panel h3[tabindex="-1"]:focus {
+    outline: none;
+}
+
+.learn__panel--intro {
+    touch-action: pan-y;
+}
+
+.learn__status {
+    max-width: var(--lesson-column);
+    padding: 2rem 0;
+    color: #5f5a54;
+    font-size: 0.95rem;
+}
+
+.learn__lead {
+    max-width: 46rem;
+    font-size: 1.05rem;
+    line-height: 1.7;
+    color: #4a4746;
+}
+
+.learn__intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 2rem 3.5rem;
+    margin-top: 2rem;
+}
+
+.learn__heading {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #2f2d2d;
+}
+
+.learn__difference p,
+.learn__how p {
+    margin-top: 0.7rem;
+    color: #4a4746;
+    font-size: 0.93rem;
+    line-height: 1.7;
+}
+
+.learn__difference a,
+.learn__how a,
+.learn__feedback a {
+    color: #2f2d2d;
+    text-underline-offset: 3px;
+}
+
+.learn__topics .hub__phase {
+    margin-top: 0.6rem;
+    color: #766b5d;
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.learn__topics .hub__topics {
+    margin-top: 0.4rem;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid rgba(73, 71, 71, 0.12);
+}
+
+.learn__topics .hub__topic a {
+    color: #2f2d2d;
+}
+
+.learn__how {
+    max-width: 46rem;
+    margin-top: 2.25rem;
+}
+
+.learn__feedback {
+    margin-top: 1.75rem;
+    color: #5f5a54;
+    font-size: 0.88rem;
+}
+
+/* Topics embedded in the panel. */
+.lesson--embedded .lesson__header {
+    padding-top: 0;
+}
+
+.lesson--embedded .lesson__header h3 {
+    font-size: clamp(1.6rem, 3.2vw, 2.1rem);
+}
+
+.learn__pager {
+    margin-top: 3rem;
+}
+
+@media (max-width: 800px) {
+    .learn__intro {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .learn__strip ol {
+        gap: 0 1.25rem;
+    }
+
+    .learn__strip-link {
+        font-size: 0.9rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .learn__indicator,
+    .learn__strip-link,
+    .learn__arrow svg {
+        transition: none;
+    }
 }

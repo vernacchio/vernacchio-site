@@ -12,6 +12,7 @@ import { readableText } from './math-text.js';
 // Econometrics on the Trading Floor (ROADMAP.md M8, DECISIONS.md D-027): the topic registry,
 // the shared page shell, the Topic 1 experiment and the Topic 1 page.
 const HUB = readProjectFile('markets/econometrics/index.html');
+const MARKETS = readProjectFile('markets/index.html');
 const TOPIC = readProjectFile('markets/econometrics/regression/index.html');
 const REFERENCE = JSON.parse(readProjectFile('test/fixtures/econometrics/teaching-reference.json')).iceCream;
 
@@ -40,8 +41,8 @@ describe('topic registry', () => {
         });
     });
 
-    it('matches the hub list, in the same order, with the same titles and questions', () => {
-        const doc = load(HUB);
+    it('matches the topic list in the Markets page, in the same order, with the same titles and questions', () => {
+        const doc = load(MARKETS);
         const items = [...doc.querySelectorAll('[data-hub-topics] li')];
         expect(items).toHaveLength(TOPICS.length);
         items.forEach((item, index) => {
@@ -63,7 +64,7 @@ describe('page shell', () => {
     it('renders the journey with the current topic marked', () => {
         const nav = document.createElement('nav');
         renderJourney(nav, 'regression');
-        expect(nav.querySelector('.journey__title a').getAttribute('href')).toBe(SECTION.path);
+        expect(nav.querySelector('.journey__title a').getAttribute('href')).toBe(SECTION.home);
         expect(nav.textContent).toContain('Topic 1 of ' + TOPICS.length);
         const current = nav.querySelectorAll('[aria-current="page"]');
         expect(current).toHaveLength(1);
@@ -73,7 +74,7 @@ describe('page shell', () => {
     it('renders the pager with a link back to all topics', () => {
         const nav = document.createElement('nav');
         renderPager(nav, 'regression');
-        expect(nav.querySelector('.pager__link--hub').getAttribute('href')).toBe(SECTION.path);
+        expect(nav.querySelector('.pager__link--hub').getAttribute('href')).toBe(SECTION.home);
         expect(nav.querySelector('.pager__link--previous')).toBeNull();
         if (TOPICS.length === 1) expect(nav.querySelector('.pager__link--next')).toBeNull();
     });
@@ -88,9 +89,12 @@ describe('page shell', () => {
         expect(text).not.toMatch(/\\\(|\\\[/);
     });
 
-    it('starts the hub without a topic', () => {
+    it('keeps /markets/econometrics/ as a short forwarding page, without the old hub content', () => {
         const doc = load(HUB);
-        expect(startLearningPage(doc)).toBeNull();
+        expect(HUB).toContain('<script src="/markets/js/econometrics/entry.js" data-topic=""></script>');
+        expect(doc.querySelector('main a[href="/markets/#econometrics"]')).not.toBeNull();
+        expect(doc.querySelector('[data-hub-topics]')).toBeNull();
+        expect(HUB).not.toContain('How this differs from the Analysis page');
     });
 
     it('mounts the lab named by data-lab', async () => {
@@ -233,7 +237,9 @@ describe('Topic 1 page', () => {
     it('loads KaTeX and the section stylesheet before the page module', () => {
         expect(TOPIC.indexOf('/lib/katex/katex.min.js')).toBeLessThan(TOPIC.indexOf('/markets/js/econometrics/app.js'));
         expect(TOPIC).toContain('/markets/econometrics/econometrics.css');
-        expect(HUB).toContain('/markets/econometrics/econometrics.css');
+        expect(MARKETS).toContain('/markets/econometrics/econometrics.css');
+        // The forwarding script runs first, before anything renders.
+        expect(TOPIC.indexOf('/markets/js/econometrics/entry.js')).toBeLessThan(TOPIC.indexOf('<title>'));
     });
 
     it('labels the worked data as constructed', () => {
