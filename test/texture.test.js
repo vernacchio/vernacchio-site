@@ -197,7 +197,7 @@ describe('Greek-letter margin trim', () => {
     it('is a faint charcoal field of the nine letters from the site’s own maths fonts', () => {
         expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="340" height="864"/);
         expect(svg.match(/<path id="g\d"/g)).toHaveLength(9);
-        expect(svg).toMatch(/<g fill="#494747" stroke="#494747" stroke-width="22" stroke-linejoin="round" opacity="0\.1">/);
+        expect(svg).toMatch(/<g fill="#494747" stroke="#494747" stroke-width="22" stroke-linejoin="round" opacity="0\.092">/);
         expect(svg).not.toMatch(/#ffffff|<text|<script|https?:\/\/(?!www\.w3\.org)/);
         expect(svg).toMatch(/seed \d+/);
     });
