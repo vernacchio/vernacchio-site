@@ -806,6 +806,7 @@
 }
 
 .learn__panel:focus,
+.learn__title[tabindex="-1"]:focus,
 .learn__panel h3[tabindex="-1"]:focus {
     outline: none;
 }
