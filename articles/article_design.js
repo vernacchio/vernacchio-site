@@ -12,7 +12,9 @@ document.addEventListener('DOMContentLoaded', async function () {
         // The navigation arrives after the site script has run, so wire its menu here.
         const toggle = root.querySelector('#mobile-menu');
         const links = root.querySelector('.navbar__menu');
-        if (toggle && links) {
+        if (toggle && links && window.wireMobileMenu) {
+            window.wireMobileMenu(toggle, links);
+        } else if (toggle && links) {
             toggle.addEventListener('click', function () {
                 toggle.classList.toggle('is-active');
                 links.classList.toggle('active');

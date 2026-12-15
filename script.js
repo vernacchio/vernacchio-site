@@ -1,13 +1,27 @@
-const menu = document.querySelector('#mobile-menu');
-const menuLinks = document.querySelector('.navbar__menu');
-
-if (menu && menuLinks) {
-    menu.addEventListener('click', function () {
-        menu.classList.toggle('is-active');
-        menuLinks.classList.toggle('active');
-        menu.setAttribute('aria-expanded', menuLinks.classList.contains('active') ? 'true' : 'false');
+// Mobile menu: the toggle opens and closes it; choosing a link or pressing Escape closes it.
+// Article pages insert their header later, so they call window.wireMobileMenu themselves.
+function wireMobileMenu(toggle, links) {
+    if (!toggle || !links || toggle.dataset.menuWired) return;
+    toggle.dataset.menuWired = 'true';
+    const setOpen = function (open) {
+        toggle.classList.toggle('is-active', open);
+        links.classList.toggle('active', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    toggle.addEventListener('click', function () { setOpen(!links.classList.contains('active')); });
+    links.addEventListener('click', function (event) {
+        if (event.target.closest('a')) setOpen(false);
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && links.classList.contains('active')) {
+            setOpen(false);
+            toggle.focus();
+        }
     });
 }
+
+window.wireMobileMenu = wireMobileMenu;
+wireMobileMenu(document.querySelector('#mobile-menu'), document.querySelector('.navbar__menu'));
 
 // Duplicate the logo track only when the rotating logos block exists.
 const rotatingTrack = document.querySelector('.rotating-logos__track');

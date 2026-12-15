@@ -2286,17 +2286,26 @@ a.quote:hover {
     color: #3d3b3b;
 }
 
-/* Greek-letter trim in the side margins (DECISIONS.md D-033): a single, debossed column of the
-   letters the page's mathematics uses, centred in each margin. Decorative only: it is a CSS
-   background, so it is never read, focused or clicked. Shown only where the margins are wide
-   enough (at least about 70px) to hold it clear of the content; hidden on smaller screens and
-   in print. The right column is offset by half a cycle so the two sides do not mirror. */
+/* Greek-letter trim in the side margins (DECISIONS.md D-033): a field of the letters the page's
+   mathematics uses, in ten columns at seeded random spacing (markets/greek-trim.svg, 340px wide).
+   Each margin shows as many whole columns as fit, from the content edge outwards, so wider
+   screens show more of the field and no letter is ever cut. Decorative only: a CSS background,
+   never read, focused or clicked. Hidden below 1320px, where the margins are too narrow, and in
+   print. The right side starts half a tile lower, so the two margins differ. */
 @media screen and (min-width: 1320px) {
     .markets {
         position: relative;
-        --trim-width: 48px;
-        --trim-step: 72px;
-        --trim-gutter: calc((100vw - 100%) / 2);
+        --trim-pitch: 34px;
+        --trim-gap: 20px;
+        /* The margin beside the content; 8px allows for a classic scrollbar inside 100vw. */
+        --trim-room: calc((100vw - 100%) / 2 - 8px - var(--trim-gap));
+        --trim-width: var(--trim-room);
+    }
+
+    @supports (width: round(down, 100px, 34px)) {
+        .markets {
+            --trim-width: round(down, var(--trim-room), var(--trim-pitch));
+        }
     }
 
     .markets::before,
@@ -2305,17 +2314,20 @@ a.quote:hover {
         position: absolute;
         top: 0;
         bottom: 0;
-        width: var(--trim-width);
-        background: url("/markets/greek-trim.svg") 0 0 / var(--trim-width) auto repeat-y;
+        width: min(var(--trim-width), 340px);
+        background-image: url("/markets/greek-trim.svg");
+        background-repeat: repeat-y;
+        background-size: 340px auto;
         pointer-events: none;
     }
 
     .markets::before {
-        right: calc(100% + var(--trim-gutter) / 2 - var(--trim-width) / 2);
+        right: calc(100% + var(--trim-gap));
+        background-position: right top;
     }
 
     .markets::after {
-        left: calc(100% + var(--trim-gutter) / 2 - var(--trim-width) / 2);
-        background-position: 0 calc(var(--trim-step) * -4);
+        left: calc(100% + var(--trim-gap));
+        background-position: left 0 top -432px;
     }
 }

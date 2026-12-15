@@ -18,16 +18,21 @@ body {
     }
 }
 
+/* Site header (DECISIONS.md D-028, D-034). A quiet charcoal bar: the logo, the four sections in
+   their own centred column, and an optional Sign Up button. Links are light text with an
+   underline drawn on hover; there is deliberately no selected state for the current page
+   (aria-current="page" only, D-028), so the bar looks the same everywhere. */
 .navbar__container {
     display: flex;
     justify-content: space-between;
     align-items: center;
     height: 80px;
     background: #494747;
+    border-bottom: 1px solid rgba(243, 223, 193, 0.08);
     z-index: 1000;
     width: 100%;
     margin: 0 auto;
-    padding: 0 50px;
+    padding: 0 clamp(20px, 4vw, 50px);
     position: fixed;
     top: 0;
     left: 0;
@@ -36,48 +41,68 @@ body {
 #navbar__logo {
     color: #f3dfc1;
     cursor: pointer;
-    font-size: 2rem;
-    font-weight: bold;
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     text-decoration: none;
+    border-radius: 4px;
+}
+
+#navbar__logo:focus-visible {
+    outline: 2px solid #f3dfc1;
+    outline-offset: 4px;
 }
 
 .navbar__menu {
     display: flex;
     justify-content: center;
+    align-items: center;
+    gap: 0.25rem;
     list-style: none;
     margin: 0 auto;
     text-align: center;
 }
 
-.navbar__links  {
-    color: #f3dfc1;
-    text-decoration: none;
-    height: 100%;
-    padding: 0 1rem;
+.navbar__links {
+    position: relative;
     display: flex;
     align-items: center;
-    font-size: 1.2rem;
+    padding: 0.5rem 0.9rem;
+    color: rgba(243, 223, 193, 0.82);
+    text-decoration: none;
+    font-size: 1.02rem;
     font-weight: 500;
-}
-
-.navbar__links:hover {
-    color: #ece9e2;
-    transition: all 0.3s ease;
-}
-
-/* Hover gives a light background. The current page is marked only by aria-current="page"
-   (announced by screen readers), with no persistent visual state, so the four sections
-   always look the same whichever page is open. */
-.navbar__links:hover {
-    background: #c7c7c7;
+    letter-spacing: 0.01em;
     border-radius: 4px;
+    transition: color 0.2s ease;
+}
+
+/* The hover underline: a hairline that grows from the centre under the word. */
+.navbar__links::after {
+    content: "";
+    position: absolute;
+    left: 0.9rem;
+    right: 0.9rem;
+    bottom: 0.2rem;
+    height: 1.5px;
+    background: currentColor;
+    transform: scaleX(0);
+    transition: transform 0.25s ease;
+}
+
+.navbar__links:hover {
+    color: #f3dfc1;
+}
+
+.navbar__links:hover::after {
+    transform: scaleX(1);
 }
 
 /* Keyboard focus: a beige ring that stands out against the charcoal bar. */
 .navbar__links:focus-visible {
     outline: 2px solid #f3dfc1;
-    outline-offset: -2px;
-    border-radius: 4px;
+    outline-offset: 2px;
+    color: #f3dfc1;
 }
 
 /* Desktop: logo | menu | right-hand slot. The menu sits in its own centred column, so its
@@ -100,6 +125,7 @@ body {
         justify-self: end;
     }
 }
+
 .navbar__btn {
     display: flex;
     align-items: center;
@@ -113,108 +139,184 @@ body {
     display: flex;
 }
 
+/* Sign Up: an outlined button that fills with beige on hover. */
 .button {
-    background: #30302f;
-    padding: 10px 20px;
-    border: none;   
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 1.15rem;
+    border: 1px solid rgba(243, 223, 193, 0.55);
+    border-radius: 6px;
+    background: transparent;
     color: #f3dfc1;
     text-decoration: none;
-    font-size: 1.2rem;
-    font-weight: 500;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
     cursor: pointer;
-    transition: all 0.3s ease;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .button:hover {
-    background: #5c5959;
-    color: #ece9e2;       /* same as navbar hover text */
-    transform: translateY(-1px);
-    cursor: pointer;
+    background: #f3dfc1;
+    border-color: #f3dfc1;
+    color: #2f2d2d;
 }
 
+.button:focus-visible {
+    outline: 2px solid #f3dfc1;
+    outline-offset: 3px;
+}
+
+/* The menu button: three hairlines that turn into a cross when the menu is open. */
 .navbar__toggle {
     display: none;
 }
 
+.navbar__toggle-icon,
+.navbar__toggle-icon::before,
+.navbar__toggle-icon::after {
+    display: block;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: #f3dfc1;
+    transition: transform 0.25s ease, background-color 0.2s ease;
+}
+
+.navbar__toggle-icon {
+    position: relative;
+}
+
+.navbar__toggle-icon::before,
+.navbar__toggle-icon::after {
+    content: "";
+    position: absolute;
+    left: 0;
+}
+
+.navbar__toggle-icon::before {
+    transform: translateY(-7px);
+}
+
+.navbar__toggle-icon::after {
+    transform: translateY(7px);
+}
+
+.navbar__toggle.is-active .navbar__toggle-icon {
+    background: transparent;
+}
+
+.navbar__toggle.is-active .navbar__toggle-icon::before {
+    transform: rotate(45deg);
+}
+
+.navbar__toggle.is-active .navbar__toggle-icon::after {
+    transform: rotate(-45deg);
+}
+
 @media screen and (max-width: 968px) {
     .navbar__toggle {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         position: absolute;
-        right: 20px;
+        right: 12px;
         top: 50%;
         transform: translateY(-50%);
-        color: #f3dfc1;
+        width: 44px;
+        height: 44px;
         z-index: 10;
-        font-size: 1.5rem;
         border: none;
+        border-radius: 6px;
         background: none;
         cursor: pointer;
         padding: 0;
     }
 
+    .navbar__toggle:focus-visible {
+        outline: 2px solid #f3dfc1;
+        outline-offset: 0;
+    }
 
+    /* The open menu: a charcoal sheet under the bar, the sections listed down the left with
+       hairline rules. Closed, it is hidden from view, from the keyboard and from screen readers. */
     .navbar__menu {
         flex-direction: column;
         justify-content: flex-start;
-        align-items: center;
+        align-items: stretch;
+        gap: 0;
         position: fixed;
         top: 80px;
-        left: -100%;
+        left: 0;
         width: 100%;
         height: calc(100% - 80px);
-        opacity: 0;
-        transition: all 0.5s ease;
-        background-color: #8a8585;
+        padding: 0.5rem clamp(20px, 4vw, 50px) 2rem;
+        overflow-y: auto;
+        background: #494747;
         z-index: 10;
         margin: 0;
+        text-align: left;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-8px);
+        transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s linear 0.25s;
     }
 
     .navbar__menu.active {
-        left: 0;
         opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition: opacity 0.25s ease, transform 0.25s ease, visibility 0s;
     }
 
-    .navbar__item   {
+    .navbar__item {
         width: 100%;
-        display: flex;
-        justify-content: center;
+        display: block;
+        border-bottom: 1px solid rgba(243, 223, 193, 0.12);
     }
 
-.navbar__btn.desktop{
+    .navbar__links {
+        width: 100%;
+        padding: 1.15rem 0.25rem;
+        font-size: 1.35rem;
+        justify-content: space-between;
+    }
+
+    .navbar__links::after {
         display: none;
     }
 
-    .navbar__btn.mobile{
+    .navbar__btn.desktop {
+        display: none;
+    }
+
+    .navbar__btn.mobile {
         display: flex;
-        justify-content:   center;
-        padding-bottom: 2rem;
         width: 100%;
+        padding-top: 1.75rem;
     }
 
-    .button{
-        display: flex;
-        align-items: center;
-        width: 80%;
-        height: 60px;
-        justify-content: center;
-        padding: 1rem 4rem;
-        font-size: 1.5rem;
-    }
-    .navbar__links{
-        text-align: center;
-        padding: 2rem;
+    .navbar__btn.mobile .button {
         width: 100%;
-        display: flex;
-        justify-content: center;
+        padding: 0.95rem 1rem;
+        font-size: 1.1rem;
+        background: #f3dfc1;
+        color: #2f2d2d;
     }
+}
 
-    .navbar__links:hover {
-        background-color: #afada7;
-        color: #494747;
-        transition: all 0.3s ease;
+@media (prefers-reduced-motion: reduce) {
+    .navbar__links,
+    .navbar__links::after,
+    .navbar__toggle-icon,
+    .navbar__toggle-icon::before,
+    .navbar__toggle-icon::after,
+    .button,
+    .navbar__menu,
+    .navbar__menu.active {
+        transition: none;
     }
-
 }
 
 /* Hero CSS */

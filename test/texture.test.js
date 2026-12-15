@@ -178,27 +178,50 @@ describe('smooth scroll to Econometrics', () => {
 describe('Greek-letter margin trim', () => {
     const css = readProjectFile('markets/markets.css');
     const block = css.slice(css.indexOf('/* Greek-letter trim'));
+    const svg = readProjectFile('markets/greek-trim.svg');
 
     it('appears only on wide screens, never in print, and never takes clicks', () => {
         expect(block).toMatch(/@media screen and \(min-width: 1320px\)/);
         expect(block).toMatch(/pointer-events: none/);
-        expect(css.match(/greek-trim\.svg/g)).toHaveLength(1);
+        expect(block.match(/url\("\/markets\/greek-trim\.svg"\)/g)).toHaveLength(1);
         expect(block).not.toMatch(/z-index/);
     });
 
-    it('is a very faint tile of the nine letters, from the site’s own maths fonts', () => {
-        const svg = readProjectFile('markets/greek-trim.svg');
-        expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="48" height="648"/);
-        const ink = svg.match(/<path fill="#3a3128" fill-opacity="([\d.]+)"/g);
-        expect(ink).toHaveLength(9);
-        svg.match(/fill-opacity="([\d.]+)"/g).forEach((attr) => {
-            const value = parseFloat(attr.match(/[\d.]+/)[0]);
-            expect(value).toBeLessThanOrEqual(0.85);
+    it('fills each margin with whole columns only, clear of the content', () => {
+        expect(block).toMatch(/--trim-pitch: 34px/);
+        expect(block).toMatch(/round\(down, var\(--trim-room\), var\(--trim-pitch\)\)/);
+        expect(block).toMatch(/\.markets::before \{\s*right: calc\(100% \+ var\(--trim-gap\)\)/);
+        expect(block).toMatch(/\.markets::after \{\s*left: calc\(100% \+ var\(--trim-gap\)\)/);
+    });
+
+    it('is a faint charcoal field of the nine letters from the site’s own maths fonts', () => {
+        expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="340" height="864"/);
+        expect(svg.match(/<path id="g\d"/g)).toHaveLength(9);
+        expect(svg).toMatch(/<g fill="#494747" stroke="#494747" stroke-width="22" stroke-linejoin="round" opacity="0\.1">/);
+        expect(svg).not.toMatch(/#ffffff|<text|<script|https?:\/\/(?!www\.w3\.org)/);
+        expect(svg).toMatch(/seed \d+/);
+    });
+
+    it('places letters in ten columns without any two overlapping', () => {
+        const uses = [...svg.matchAll(/<use href="#g(\d)" x="([\d.-]+)" y="([\d.-]+)"\/>/g)]
+            .map((m) => ({ x: +m[2], y: +m[3] }));
+        expect(uses.length).toBeGreaterThan(90);
+        // Glyph origins sit near each column's centre (pitch 34 px), so group by column.
+        const columns = new Map();
+        uses.forEach((u) => {
+            const c = Math.floor((u.x + 8) / 34);
+            if (!columns.has(c)) columns.set(c, []);
+            columns.get(c).push(u.y);
         });
-        [...svg.matchAll(/<path fill="#3a3128" fill-opacity="([\d.]+)"/g)].forEach((m) => {
-            expect(parseFloat(m[1])).toBeLessThanOrEqual(0.08);
+        expect(columns.size).toBe(10);
+        columns.forEach((ys) => {
+            const sorted = ys.slice().sort((p, q) => p - q);
+            for (let i = 1; i < sorted.length; i += 1) {
+                // Vertical spacing at least 34 px between letters in a column (ink height is at most about 19 px);
+                // the small allowance covers different glyphs' centring offsets.
+                expect(sorted[i] - sorted[i - 1]).toBeGreaterThan(24);
+            }
         });
-        expect(svg).not.toMatch(/<text|<script|href=/);
     });
 
     it('is published, not excluded as a development file', () => {
