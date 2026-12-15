@@ -44,6 +44,8 @@ Important locations:
 - `markets/js/ui/tradingview.js`: TradingView display-only widget embed (D-010: never read or used in calculations).
 - `markets/js/ui/math.js`: Mathematical typesetting (`renderMath`, `\( \)` and `\[ \]`): the site-wide notation standard is in `../CLAUDE.md` §6B (DECISIONS.md D-026).
 - `lib/katex/`: Self-hosted KaTeX (pinned, MIT). Not `vendor/`, which `_config.yml` excludes from publication. Pages with maths load its CSS and its `defer` script before their modules.
+- `markets/econometrics/`: Econometrics on the Trading Floor (DECISIONS.md D-027): the hub (`index.html`), one page per topic (`<slug>/index.html`) and `econometrics.css`.
+- `markets/js/econometrics/`: `topics.js` (the registry of published topics; only finished topics are listed), `page.js` (journey bar, previous/next links, maths, lab loading by `data-lab`), `plot.js` (small SVG plots) and `labs/` (one module per experiment). Calculations reuse `markets/js/analytics/`. Constructed teaching data are checked against `test/fixtures/econometrics/` (statsmodels).
 - `markets/js/homeSnapshot.js`, `markets/js/home.js`: Live market snapshot on the homepage.
 - `markets/stock-picks.js` and `markets/stock-picks-data.js`: Stock-pick functionality.
 - `_config.yml`: GitHub Pages (Jekyll) exclusions. Any new development-only file must be listed here.

@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Introduction to regression: what a fitted line is, what ordinary least squares minimises, what R² means and what a regression cannot tell you, with an interactive experiment." />
+    <title>Introduction to regression – Econometrics on the Trading Floor – Vernacch.io Markets</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/lib/katex/katex.min.css" />
+    <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="stylesheet" href="/markets/econometrics/econometrics.css" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <script src="https://kit.fontawesome.com/fcc846d5ca.js" crossorigin="anonymous"></script>
+</head>
+<body class="markets-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links active" aria-current="page">Markets</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/contact/" class="navbar__links">Feedback</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="markets lesson" data-topic="regression">
+        <nav class="journey" data-journey aria-label="Econometrics on the Trading Floor: topics">
+            <p class="journey__title"><a href="/markets/econometrics/">Econometrics on the Trading Floor</a></p>
+        </nav>
+
+        <header class="lesson__header">
+            <p class="markets__eyebrow">Topic 1 · Core econometrics</p>
+            <h1>Introduction to regression</h1>
+            <p class="lesson__lead">
+                What a fitted line is, what “least squares” minimises, what \(R^2\) measures, and what a regression cannot
+                tell you. We start with an ice-cream kiosk, because it is easy to picture, and end on the trading floor, where
+                the same line is used every day.
+            </p>
+            <nav class="lesson__contents" aria-label="In this topic">
+                <ol>
+                    <li><a href="#question">The question</a></li>
+                    <li><a href="#desk">On the trading floor</a></li>
+                    <li><a href="#intuition">The intuition</a></li>
+                    <li><a href="#experiment">Experiment: find the best line</a></li>
+                    <li><a href="#mathematics">The mathematics</a></li>
+                    <li><a href="#by-hand">The calculation by hand</a></li>
+                    <li><a href="#reading">Reading the result</a></li>
+                    <li><a href="#limits">What regression does not tell you</a></li>
+                    <li><a href="#markets">From ice cream to markets</a></li>
+                    <li><a href="#further">Further</a></li>
+                </ol>
+            </nav>
+        </header>
+
+        <section class="lesson__section" id="question" aria-labelledby="question-title">
+            <p class="lesson__step">The question</p>
+            <h2 id="question-title">When one thing changes, how much does another tend to change with it?</h2>
+            <p>
+                A kiosk owner writes down, each day, the afternoon temperature and the number of ice-cream cones sold. Warmer
+                days clearly sell more. But <em>how many</em> more? On a day 5 °C warmer than another, how many extra cones
+                does she typically sell?
+            </p>
+            <p>
+                Correlation would tell her that sales and temperature move together. Regression goes further: it estimates
+                <em>by how much</em> one has tended to change when the other changes, by fitting a straight line through the
+                data.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="desk" aria-labelledby="desk-title">
+            <p class="lesson__step">The market application</p>
+            <h2 id="desk-title">On the trading floor</h2>
+            <p>The same question is asked on every desk, with different variables:</p>
+            <ul>
+                <li><strong>Rates.</strong> When the 2-year Treasury yield moves 1 basis point, how far does the 10-year yield
+                    move with it? The answer is a <em>hedge ratio</em>: how much of one bond offsets the risk in another.</li>
+                <li><strong>FX.</strong> When US yields rise, how much has USD/JPY tended to move? That sensitivity shapes how a
+                    currency position responds to news about the Federal Reserve.</li>
+                <li><strong>Equities.</strong> When the market index rises 1%, how much does a stock tend to rise? That
+                    sensitivity is the stock’s <em>beta</em>.</li>
+            </ul>
+            <p>
+                In each case the answer is the slope of a regression line. Before applying it to markets, where the data are
+                noisy and the pitfalls many, it helps to see how the line is found in a case where nothing is hidden.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="intuition" aria-labelledby="intuition-title">
+            <p class="lesson__step">The intuition</p>
+            <h2 id="intuition-title">A line through a cloud of points</h2>
+            <p>
+                Plot each day as a dot: temperature along the horizontal axis, cones sold up the vertical axis. The dots rise
+                from left to right, but not in a perfect line: some hot days were quiet and some mild days were busy. A
+                straight line summarises the pattern. Its <em>slope</em> says how many extra cones go with each extra degree;
+                its <em>intercept</em> says where the line would cross the vertical axis, at 0 °C.
+            </p>
+            <p>
+                For any line, each day has a <em>fitted value</em>: the sales the line implies for that day’s temperature. The
+                gap between what was actually sold and the fitted value is the day’s <em>residual</em>, the part of sales the
+                line does not account for. It is measured vertically, because sales are what we are trying to explain.
+            </p>
+            <p>
+                Which line is best? Every line leaves some residuals. A natural rule is to make them small overall. Adding them
+                up does not work, because positive and negative misses cancel out. <strong>Ordinary least squares</strong>
+                (OLS) squares each residual first and chooses the line with the smallest <em>sum of squared residuals</em>.
+                Squaring makes every miss count as positive, and makes one large miss count for more than several small ones.
+            </p>
+        </section>
+
+        <section class="lesson__section lesson__section--wide" id="experiment" aria-labelledby="experiment-title">
+            <p class="lesson__step">The experiment</p>
+            <h2 id="experiment-title">Find the best line yourself</h2>
+            <p class="lesson__narrow">
+                Move the line with the two controls and watch the residuals (the vertical lines) and their squares. Try to make
+                the bar, the sum of squared residuals, as short as you can, then press <em>Fit by least squares</em> to see how
+                close you came. The slope control turns the line about the <em>point of averages</em>, the average temperature
+                and the average sales (the circled cross); the second control moves the line up and down.
+            </p>
+            <div class="lab" data-lab="least-squares" id="lab-least-squares">
+                <p class="lab__fallback">This experiment needs JavaScript. The calculation it shows is worked by hand below.</p>
+            </div>
+            <div class="lesson__narrow">
+                <p><strong>Things to try.</strong></p>
+                <ul>
+                    <li>Find the lowest point of the bowl in the lower chart. The best slope is the same whatever the line’s
+                        height: turning the line about the point of averages separates the two choices.</li>
+                    <li>Press <em>Fit by least squares</em>. The best line passes exactly through the point of averages.</li>
+                    <li>Make the line flat at the average sales. Its sum of squared residuals is the <em>total</em> variation in
+                        sales, the benchmark that \(R^2\) compares against.</li>
+                    <li>Add the festival day, then fit again. One unusual day pulls the whole line towards it, because its large
+                        residual is squared.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="lesson__section" id="mathematics" aria-labelledby="mathematics-title">
+            <p class="lesson__step">The mathematics</p>
+            <h2 id="mathematics-title">The model, the residuals and what OLS minimises</h2>
+            <p>The regression model says that each day’s sales are a straight line in temperature, plus everything else:</p>
+            <div class="equation">
+                \[ y_i = \alpha + \beta x_i + \varepsilon_i, \qquad i = 1, \dots, N \]
+                <ul class="equation__where">
+                    <li>\(y_i\): the <em>dependent variable</em>, the thing being explained: cones sold on day \(i\);</li>
+                    <li>\(x_i\): the <em>explanatory variable</em>: the temperature on day \(i\), in °C;</li>
+                    <li>\(\alpha\) (alpha): the <em>intercept</em>, the average sales the line implies at 0 °C;</li>
+                    <li>\(\beta\) (beta): the <em>slope</em>, the extra cones per extra degree;</li>
+                    <li>\(\varepsilon_i\) (epsilon): the <em>error</em>, everything else that affected sales that day;</li>
+                    <li>\(N\): the number of days, here 10.</li>
+                </ul>
+            </div>
+            <p>
+                The true \(\alpha\) and \(\beta\) are unknown. The data give <em>estimates</em>, written with a hat:
+                \(\hat{\alpha}\) and \(\hat{\beta}\). The index is \(i\) because, in this example, the order of the days does
+                not matter. Market data are time series, where it does, and they are indexed by \(t\).
+            </p>
+            <p>Any candidate line gives a fitted value and a residual for each day:</p>
+            <div class="equation">
+                \[ \hat{y}_i = \hat{\alpha} + \hat{\beta} x_i, \qquad e_i = y_i - \hat{y}_i \]
+                <p class="equation__where-lead">where \(\hat{y}_i\) (“y-hat”) is the fitted value and \(e_i\) the residual. The
+                    residual \(e_i\) is observed; the error \(\varepsilon_i\) never is: the residual is our estimate of it.</p>
+            </div>
+            <p>OLS chooses the two estimates that make the residual sum of squares, \(\RSS\), as small as possible:</p>
+            <div class="equation">
+                \[ \RSS(\hat{\alpha}, \hat{\beta}) = \sum_{i=1}^{N} \left( y_i - \hat{\alpha} - \hat{\beta} x_i \right)^2 \]
+            </div>
+            <p>The solution is</p>
+            <div class="equation">
+                \[ \hat{\beta} = \frac{S_{xy}}{S_{xx}} = \frac{\sum_{i=1}^{N} (x_i - \bar{x})(y_i - \bar{y})}{\sum_{i=1}^{N} (x_i - \bar{x})^2} \]
+                \[ \hat{\alpha} = \bar{y} - \hat{\beta} \bar{x} \]
+                <p class="equation__where-lead">where \(\bar{x}\) and \(\bar{y}\) are the average temperature and the average
+                    sales; \(S_{xy}\) adds up, over the days, the product of the two deviations from average; and \(S_{xx}\) adds
+                    up the squared deviations of temperature. The second formula says the line passes through the point of
+                    averages \((\bar{x}, \bar{y})\).</p>
+            </div>
+            <details class="lesson__details">
+                <summary>Where the formulas come from: setting the derivatives to zero</summary>
+                <p>At the minimum of \(\RSS\), its slope in each direction is zero. Differentiating with respect to each
+                    estimate:</p>
+                \[ \frac{\partial \RSS}{\partial \hat{\alpha}} = -2 \sum_{i=1}^{N} \left( y_i - \hat{\alpha} - \hat{\beta} x_i \right) = 0 \]
+                \[ \frac{\partial \RSS}{\partial \hat{\beta}} = -2 \sum_{i=1}^{N} x_i \left( y_i - \hat{\alpha} - \hat{\beta} x_i \right) = 0 \]
+                <p>The first says the residuals add up to zero, \(\sum_i e_i = 0\). Dividing it by \(N\) gives
+                    \(\bar{y} - \hat{\alpha} - \hat{\beta}\bar{x} = 0\), which is the formula for \(\hat{\alpha}\). The second says
+                    the residuals are uncorrelated with \(x\) in the sample, \(\sum_i x_i e_i = 0\). Substituting
+                    \(\hat{\alpha} = \bar{y} - \hat{\beta}\bar{x}\) into it and rearranging gives
+                    \(\hat{\beta} = S_{xy} / S_{xx}\). These two conditions are called the <em>normal equations</em>.</p>
+            </details>
+            <details class="lesson__details">
+                <summary>Why the lower chart in the experiment is a bowl</summary>
+                <p>Write any line by its slope \(b\) and its height at the average temperature, \(\bar{y} + d\), so that
+                    \(d\) is how far it passes above the point of averages. Then the residual on day \(i\) is
+                    \((y_i - \bar{y}) - b(x_i - \bar{x}) - d\), and squaring and adding up gives</p>
+                \[ \RSS(b, d) = S_{yy} - 2b\,S_{xy} + b^2 S_{xx} + N d^2 \]
+                <p>where \(S_{yy} = \sum_i (y_i - \bar{y})^2\). The terms that mix \(b\) and \(d\) vanish, because deviations
+                    from an average add up to zero. So \(\RSS\) is a parabola in \(b\), lowest at \(b = S_{xy}/S_{xx}\) whatever
+                    \(d\) is, plus a separate penalty \(N d^2\) that is smallest at \(d = 0\): the best line has the least-squares
+                    slope and passes through the point of averages.</p>
+            </details>
+            <p>Finally, \(R^2\) compares the line’s misses with the total variation in sales around their average:</p>
+            <div class="equation">
+                \[ R^2 = 1 - \frac{\RSS}{\TSS} \]
+                \[ \TSS = \sum_{i=1}^{N} (y_i - \bar{y})^2 = S_{yy} \]
+                <p class="equation__where-lead">where \(\TSS\), the total sum of squares, is the \(\RSS\) of a flat line at
+                    \(\bar{y}\): a line that uses no information about temperature. \(R^2\) is the share of that variation the
+                    fitted line accounts for. With one explanatory variable, it equals the square of the correlation, \(r^2\).</p>
+            </div>
+        </section>
+
+        <section class="lesson__section" id="by-hand" aria-labelledby="by-hand-title">
+            <p class="lesson__step">The calculation by hand</p>
+            <h2 id="by-hand-title">The ten days, step by step</h2>
+            <p>
+                These are the experiment’s ten days: <strong>constructed numbers for illustration, not records of a real
+                kiosk</strong>. Every figure below can be reproduced with a calculator or a spreadsheet.
+            </p>
+            <div class="analysis__table-wrap lesson__table">
+                <table class="analysis__table" data-worked-icecream>
+                    <caption class="visually-hidden">Ten constructed days of temperature and ice-cream sales, with the least-squares calculation</caption>
+                    <thead>
+                        <tr><th scope="col">Day \(i\)</th><th scope="col" class="num">\(x_i\) (°C)</th><th scope="col" class="num">\(y_i\) (cones)</th><th scope="col" class="num">\(x_i - \bar{x}\)</th><th scope="col" class="num">\(y_i - \bar{y}\)</th><th scope="col" class="num">\((x_i - \bar{x})^2\)</th><th scope="col" class="num">\((x_i - \bar{x})(y_i - \bar{y})\)</th><th scope="col" class="num">\(\hat{y}_i\)</th><th scope="col" class="num">\(e_i\)</th><th scope="col" class="num">\(e_i^2\)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th scope="row">1</th><td class="num">14</td><td class="num">96</td><td class="num">−7.7</td><td class="num">−53</td><td class="num">59.29</td><td class="num">+408.1</td><td class="num">103.8</td><td class="num">−7.8</td><td class="num">60.2</td></tr>
+                        <tr><th scope="row">2</th><td class="num">16</td><td class="num">132</td><td class="num">−5.7</td><td class="num">−17</td><td class="num">32.49</td><td class="num">+96.9</td><td class="num">115.5</td><td class="num">+16.5</td><td class="num">272.0</td></tr>
+                        <tr><th scope="row">3</th><td class="num">17</td><td class="num">128</td><td class="num">−4.7</td><td class="num">−21</td><td class="num">22.09</td><td class="num">+98.7</td><td class="num">121.4</td><td class="num">+6.6</td><td class="num">43.8</td></tr>
+                        <tr><th scope="row">4</th><td class="num">19</td><td class="num">124</td><td class="num">−2.7</td><td class="num">−25</td><td class="num">7.29</td><td class="num">+67.5</td><td class="num">133.1</td><td class="num">−9.1</td><td class="num">83.5</td></tr>
+                        <tr><th scope="row">5</th><td class="num">21</td><td class="num">130</td><td class="num">−0.7</td><td class="num">−19</td><td class="num">0.49</td><td class="num">+13.3</td><td class="num">144.9</td><td class="num">−14.9</td><td class="num">221.6</td></tr>
+                        <tr><th scope="row">6</th><td class="num">22</td><td class="num">166</td><td class="num">+0.3</td><td class="num">+17</td><td class="num">0.09</td><td class="num">+5.1</td><td class="num">150.8</td><td class="num">+15.2</td><td class="num">232.2</td></tr>
+                        <tr><th scope="row">7</th><td class="num">24</td><td class="num">146</td><td class="num">+2.3</td><td class="num">−3</td><td class="num">5.29</td><td class="num">−6.9</td><td class="num">162.5</td><td class="num">−16.5</td><td class="num">272.7</td></tr>
+                        <tr><th scope="row">8</th><td class="num">26</td><td class="num">186</td><td class="num">+4.3</td><td class="num">+37</td><td class="num">18.49</td><td class="num">+159.1</td><td class="num">174.3</td><td class="num">+11.7</td><td class="num">137.7</td></tr>
+                        <tr><th scope="row">9</th><td class="num">28</td><td class="num">172</td><td class="num">+6.3</td><td class="num">+23</td><td class="num">39.69</td><td class="num">+144.9</td><td class="num">186.0</td><td class="num">−14.0</td><td class="num">196.5</td></tr>
+                        <tr><th scope="row">10</th><td class="num">30</td><td class="num">210</td><td class="num">+8.3</td><td class="num">+61</td><td class="num">68.89</td><td class="num">+506.3</td><td class="num">197.8</td><td class="num">+12.2</td><td class="num">149.6</td></tr>
+                        <tr class="analysis__total"><th scope="row">Sum</th><td class="num">217</td><td class="num">1490</td><td class="num">0</td><td class="num">0</td><td class="num">254.10</td><td class="num">1493.0</td><td class="num"></td><td class="num">0</td><td class="num">1669.7</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <ol class="analysis__steps lesson__steps">
+                <li><strong>Averages.</strong> \(\bar{x} = 217 / 10 = 21.7\) °C and \(\bar{y} = 1490 / 10 = 149\) cones.</li>
+                <li><strong>Deviations.</strong> Subtract the averages from each day’s values. Each column of deviations adds up to zero.</li>
+                <li><strong>Squares and cross-products.</strong> \(S_{xx} = 254.1\) and \(S_{xy} = 1493\). For \(R^2\) we also need \(S_{yy} = \sum_i (y_i - \bar{y})^2 = 10442\).</li>
+                <li><strong>Slope.</strong> \(\hat{\beta} = 1493 / 254.1 = 5.876\) cones per °C.</li>
+                <li><strong>Intercept.</strong> \(\hat{\alpha} = 149 - 5.876 \times 21.7 = 21.5\) cones.</li>
+                <li><strong>Fitted values and residuals.</strong> \(\hat{y}_i = 21.5 + 5.876\, x_i\). Day 5, at 21 °C: \(\hat{y}_5 = 21.5 + 5.876 \times 21 = 144.9\), so \(e_5 = 130 - 144.9 = -14.9\): the kiosk sold about 15 cones fewer than the line implies. The residuals add up to zero.</li>
+                <li><strong>Sums of squares.</strong> \(\RSS = \sum_i e_i^2 = 1669.7\) (the column adds to 1669.8 because of rounding) and \(\TSS = S_{yy} = 10442\).</li>
+                <li><strong>\(R^2\).</strong> \(R^2 = 1 - 1669.7 / 10442 = 0.840\). The correlation is \(r = 0.917\), and \(0.917^2 = 0.840\).</li>
+            </ol>
+            <p>
+                In a spreadsheet, <code>=SLOPE(sales, temperature)</code>, <code>=INTERCEPT(sales, temperature)</code> and
+                <code>=RSQ(sales, temperature)</code> return the same three numbers, where <code>sales</code> and
+                <code>temperature</code> are the two columns of data.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="reading" aria-labelledby="reading-title">
+            <p class="lesson__step">The interpretation</p>
+            <h2 id="reading-title">Reading the result</h2>
+            <p>
+                <strong>The slope.</strong> \(\hat{\beta} = 5.88\) cones per °C: in these ten days, a day 1 °C warmer sold, on
+                average, about 5.9 more cones; a day 5 °C warmer, about 29 more. It describes how the two moved together in
+                this sample.
+            </p>
+            <p>
+                <strong>The intercept.</strong> \(\hat{\alpha} = 21.5\) cones is the line’s value at 0 °C. No day in the data
+                was colder than 14 °C, so this is an <em>extrapolation</em>: the line is extended far beyond the evidence, and
+                there is no reason to think sales near freezing follow the same straight line. Here the intercept is mainly
+                what makes the line pass through the point of averages; it is not a forecast for a cold day.
+            </p>
+            <p>
+                <strong>The fit.</strong> \(R^2 = 0.84\): the line accounts for 84% of the day-to-day variation in sales in this
+                sample, and leaves 16% to everything else: rain, weekends, events and chance.
+            </p>
+            <p>
+                <strong>How sure can we be?</strong> Ten days are few. Another ten days would give a somewhat different line.
+                How much the slope would vary from sample to sample is measured by its <em>standard error</em>, which the
+                <a href="/markets/analysis/#learn-standard-errors">Analysis page’s notes</a> explain, with t-statistics, p-values
+                and confidence intervals. An estimate is never the true \(\beta\) itself.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="limits" aria-labelledby="limits-title">
+            <p class="lesson__step">The limitations</p>
+            <h2 id="limits-title">What regression does not tell you</h2>
+            <ul>
+                <li><strong>It does not establish cause.</strong> Here, warmth selling ice cream is plausible. But warm days in
+                    this sample may also be sunnier, more often weekends, or in the school holidays. Each of those raises sales
+                    too, and the slope absorbs their effect: it measures the association with temperature, including whatever
+                    travels with temperature. A variable left out of the model that moves with \(x\) and affects \(y\) is an
+                    <em>omitted variable</em>.</li>
+                <li><strong>It is not a forecast outside the data.</strong> The line describes days between 14 °C and 30 °C. At
+                    0 °C or 40 °C the relationship may be completely different.</li>
+                <li><strong>A high \(R^2\) does not make the model right.</strong> Two unrelated series that both trend over time
+                    can show a high \(R^2\). In markets this is a common trap, explained in the Analysis page’s note on
+                    <a href="/markets/analysis/#learn-spurious">spurious regression</a>.</li>
+                <li><strong>Unusual observations can dominate.</strong> Add the festival day in the experiment (a 15 °C day with
+                    215 cones sold). The least-squares slope falls from 5.88 to 3.70 cones per °C and \(R^2\) from 0.84 to
+                    0.28, because that one day’s large residual is squared. An unusual observation deserves investigation, not
+                    automatic deletion: it may be an error, or the most informative day in the data.</li>
+                <li><strong>A straight line is an assumption.</strong> OLS fits a straight line whether or not the relationship
+                    is straight. Look at the scatter plot before trusting the slope.</li>
+            </ul>
+        </section>
+
+        <section class="lesson__section" id="markets" aria-labelledby="markets-title">
+            <p class="lesson__step">The professional application</p>
+            <h2 id="markets-title">From ice cream to markets</h2>
+            <p>
+                On a trading desk the mechanics are identical: \(y\) and \(x\) become market moves, and the slope becomes a
+                sensitivity. A rates trader regresses daily changes in the 10-year yield on changes in the 2-year yield, and the
+                slope is a hedge ratio. An equity analyst regresses a stock’s returns on the index’s returns, and the slope is
+                the stock’s beta. An FX strategist regresses a currency’s returns on changes in interest rates.
+            </p>
+            <p>Market data differ from the kiosk in ways that matter:</p>
+            <ul>
+                <li><strong>They are noisy.</strong> Many forces move a market every day, so \(R^2\) values of 0.1 to 0.3 are
+                    common even for relationships that desks rely on. For example, with FRED data to 4 December 2026, weekly
+                    USD/JPY returns regressed on weekly changes in the US 2-year yield over five years gave a slope of about
+                    0.046% per basis point and an \(R^2\) of about 0.26.</li>
+                <li><strong>They are time series.</strong> Market prices and yields wander over time, so desks regress
+                    <em>changes</em> or <em>returns</em>, not levels; and one period’s miss can be related to the next one’s,
+                    which affects how far the estimates can be trusted.</li>
+                <li><strong>Relationships change.</strong> A hedge ratio estimated over one year may not hold the next, when the
+                    central bank, the economy or market positioning has changed. Desks re-estimate them regularly and watch how
+                    they move.</li>
+            </ul>
+            <p>
+                <a href="/markets/analysis/?s=us2y,usdjpy&amp;p=5y&amp;f=w&amp;t=levels">Run that USD/JPY regression on the
+                Analysis page</a>, where the figures update with the data, or try a curve hedge ratio:
+                <a href="/markets/analysis/?s=us2y,us10y&amp;p=5y&amp;f=w&amp;t=levels">the US 10-year yield on the US 2-year
+                yield</a>.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="further" aria-labelledby="further-title">
+            <p class="lesson__step">Further exploration</p>
+            <h2 id="further-title">Further</h2>
+            <ul>
+                <li>The Analysis page’s regression notes go on from here: <a href="/markets/analysis/#learn-r2">\(R^2\)</a>,
+                    <a href="/markets/analysis/#learn-standard-errors">standard errors</a>,
+                    <a href="/markets/analysis/#learn-t-p">t-statistics and p-values</a>,
+                    <a href="/markets/analysis/#learn-economic">statistical versus economic significance</a> and
+                    <a href="/markets/analysis/#learn-assumptions">the assumptions behind them</a>.</li>
+                <li>Professionals extend the simple line with several explanatory variables at once (multiple regression), with
+                    standard errors that allow for changing volatility, and with estimates over rolling windows to see whether a
+                    relationship is stable.</li>
+            </ul>
+        </section>
+
+        <nav class="pager" data-pager aria-label="Topics">
+            <a class="pager__link pager__link--hub" href="/markets/econometrics/"><span class="pager__label">All topics</span><span class="pager__title">Econometrics on the Trading Floor</span></a>
+        </nav>
+
+        <p class="markets__feedback">
+            Is something unclear, or did the experiment behave unexpectedly?
+            <a href="/contact/">Send feedback <span aria-hidden="true">→</span></a>
+        </p>
+    </main>
+
+    <footer class="markets__footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+        <a href="/contact/">Feedback</a>
+    </footer>
+
+    <script src="/script.js"></script>
+    <script defer src="/lib/katex/katex.min.js"></script>
+    <script type="module" src="/markets/js/econometrics/app.js"></script>
+</body>
+</html>
