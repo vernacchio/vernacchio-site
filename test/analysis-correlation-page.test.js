@@ -3,6 +3,7 @@ import { describeCorrelation, startAnalysisPage } from '../markets/js/analysis/p
 import { prepareCorrelation } from '../markets/js/analysis/prepare.js';
 import { getIndicator } from '../markets/js/indicators.js';
 import { jsonResponse, readProjectFile } from './fixtures.js';
+import { readableText } from './math-text.js';
 
 // The correlation section of the Analysis page (ROADMAP.md M3.2).
 const TODAY = '2026-12-09';
@@ -67,7 +68,7 @@ describe('correlation preparation', () => {
         const reading = describeCorrelation(prepared).join(' ');
         expect(reading).toMatch(/^Over 103 weekly changes from 6 Dec 2024 to /);
         expect(reading).toMatch(/95% interval/);
-        expect(reading).toMatch(/r² = /);
+        expect(reading).toMatch(/\\\(r\^2 = 0\.\d\d\\\): a straight line/);
         expect(reading).toMatch(/rolling 26-week windows it ranged from/);
         expect(reading).toMatch(/does not show that one market moves the other/);
         expect(reading).not.toMatch(/\b(strong|weak|significant)\b/i);
@@ -79,9 +80,9 @@ describe('correlation section on the page', () => {
         await open('?s=us2y,usdjpy&p=5y&f=w&t=levels');
         expect(document.querySelector('[data-correlation]')).not.toBeNull();
         const stats = Object.fromEntries([...document.querySelectorAll('[data-correlation-stats] div')]
-            .map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]));
+            .map((row) => [readableText(row.querySelector('dt')), row.querySelector('dd').textContent]));
         expect(stats['N (changes)']).toBe('103');
-        expect(stats['Correlation (r)']).toMatch(/^0\.\d\d$/);
+        expect(stats['Correlation r']).toMatch(/^0\.\d\d$/);
         expect(stats['95% interval']).toMatch(/^0\.\d\d to 0\.\d\d$/);
         expect(text('[data-correlation-reading]')).toMatch(/does not show that one market moves the other/);
         expect(text('[data-correlation-levels]')).toMatch(/For contrast, the correlation of the levels/);

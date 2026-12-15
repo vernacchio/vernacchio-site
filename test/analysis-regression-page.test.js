@@ -4,9 +4,14 @@ import { ols } from '../markets/js/analytics/regression.js';
 import { startAnalysisPage } from '../markets/js/analysis/page.js';
 import { pairRationale, WORKED_EXAMPLES } from '../markets/js/analysis/pairs.js';
 import { periodsBetween, prepareRegression } from '../markets/js/analysis/prepare.js';
-import { decimalsFor, describeAssumptions, describeByYear, describeQuotation, describeRegression, equationText, formatP, precise, regressionProblem, workedCalculation } from '../markets/js/analysis/regression-view.js';
+import { decimalsFor, describeAssumptions, describeByYear, describeQuotation, describeRegression, equationTex, equationText, formatP, precise, regressionProblem, texPrecise, workedCalculation } from '../markets/js/analysis/regression-view.js';
+import { renderMath } from '../markets/js/ui/math.js';
 import { getIndicator } from '../markets/js/indicators.js';
 import { jsonResponse, readProjectFile } from './fixtures.js';
+import { readableText } from './math-text.js';
+
+// Strips the \( \) delimiters from the reading functions' strings, to compare with readableText().
+const plain = (value) => value.replace(/\\[()[\]]/g, '').replace(/\s+/g, ' ');
 
 // The regression section of the Analysis page (ROADMAP.md M3.3).
 const TODAY = '2026-12-09';
@@ -51,7 +56,7 @@ async function open(search, { data = DATA, hash = '' } = {}) {
     await startAnalysisPage(document, location, { fetchImpl, now: () => Date.parse(TODAY + 'T12:00:00Z'), history });
     return history;
 }
-const text = (selector) => document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').trim();
+const text = (selector) => readableText(document.querySelector(selector));
 const lastUrl = (history) => history.replaceState.mock.calls.at(-1)[2];
 
 // A prepared regression built from the five-point teaching example (bp changes, % returns).
@@ -93,25 +98,28 @@ describe('regression preparation', () => {
 
 describe('regression reading', () => {
     it('puts the worked example into words with the right scaled slope, interval and p-value', () => {
-        const reading = describeRegression(workedExample()).join(' ');
+        const reading = plain(describeRegression(workedExample()).join(' '));
         // β = 0.061667 % per bp, so 0.62 percentage points per 10 bp; interval −0.0536 to 0.1287 per bp.
         expect(reading).toMatch(/was 10 bp higher was, on average, a week in which the USD\/JPY return was 0\.62 percentage points higher \(95% interval −0\.05 to \+1\.29 percentage points\)/);
-        expect(reading).toMatch(/t-statistic is 2\.93 \(p = 0\.061\)/);
+        expect(reading).toMatch(/t-statistic is t = 2\.93 \(p = 0\.061\)/);
         expect(reading).toMatch(/about 6% of the time/);
         expect(reading).toMatch(/interval includes zero/);
-        expect(reading).toMatch(/R² = 0\.74/);
+        expect(reading).toMatch(/R\^2 = 0\.74/);
         expect(reading).toMatch(/not evidence that US 2Y moves USD\/JPY/);
         expect(reading).toMatch(/reverse causality/);
         expect(reading).toMatch(/A p-value is not the probability that the slope is zero/);
         // Typical size: β·s_x = 0.0617 × 3.873 = 0.239%, against s_y = 0.277%: |r| = 86%.
-        expect(reading).toMatch(/Typical size: a typical week’s move in US 2Y \(one standard deviation, 3\.9 bp\) corresponds, on the line, to a USD\/JPY return 0\.24% higher, against a typical week’s move in USD\/JPY of 0\.28%: about 86% of it/);
-        expect(reading).toMatch(/That is β = 0\.062 % per bp, multiplied by 10/);
+        expect(reading).toMatch(/Typical size: a typical week’s move in US 2Y \(one standard deviation, s_x = 3\.9 bp\) corresponds, on the line, to a USD\/JPY return 0\.24% higher, against a typical week’s move in USD\/JPY of s_y = 0\.28%: about 86% of it/);
+        expect(reading).toMatch(/That ratio, \|\\hat\{\\beta\}\|\\, s_x \/ s_y, equals the size of the correlation, \|r\|: it compares typical moves, where R\^2 compares variances/);
+        expect(reading).toMatch(/That is \\hat\{\\beta\} = 0\.062% per bp, multiplied by 10/);
         expect(reading).toMatch(/Nor is it a forecast/);
         expect(reading).not.toMatch(/\b(strong|weak|significant|robust|proves?)\b/i);
     });
 
     it('writes the estimated equation with each coefficient to the precision its standard error supports', () => {
         expect(equationText(workedExample())).toBe('USD/JPY return (%) = −0.042 + 0.062 × US 2Y change (bp) + residual');
+        expect(equationTex(workedExample())).toBe('y_t = -0.042 + 0.062\\, x_t + e_t');
+        expect(texPrecise(-1.234e-7)).toBe('-1.23 \\times 10^{-7}');
         expect(decimalsFor(0.021)).toBe(3);
         expect(decimalsFor(0.0021)).toBe(4);
         expect(decimalsFor(2.1)).toBe(1);
@@ -120,20 +128,20 @@ describe('regression reading', () => {
     });
 
     it('checks autocorrelation against the sample and explains the quote convention', () => {
-        const assumptions = describeAssumptions(workedExample()).join(' ');
+        const assumptions = plain(describeAssumptions(workedExample()).join(' '));
         // Lag-1 autocorrelation −0.56 is inside ±2/√5 = ±0.89.
-        expect(assumptions).toMatch(/lag-1 autocorrelation of the residuals is −0\.56, inside the rough ±0\.89 range that independent errors would usually stay within with N = 5\. That is consistent with uncorrelated errors but does not prove them/);
+        expect(assumptions).toMatch(/lag-1 autocorrelation of the residuals is \\hat\{\\rho\}_e = -0\.56, inside the rough \\pm 2\/\\sqrt\{N\} = \\pm 0\.89 range that independent errors would usually stay within with N = 5\. That is consistent with uncorrelated errors but does not prove them/);
         expect(assumptions).toMatch(/Exogeneity: .*confounding.*reverse causality/);
         expect(assumptions).toMatch(/Non-overlapping changes: .*None spans more than one week/);
         expect(assumptions).toMatch(/Newey–West\) are not calculated here/);
         expect(assumptions).not.toMatch(/later update|coming soon/i);
         expect(describeQuotation(workedExample())).toMatch(/USD\/JPY is yen per US dollar, so a rise means a stronger dollar/);
         const synthetic = REFERENCE.regression.synthetic;
-        const flagged = describeAssumptions(Object.assign(workedExample(), { model: ols(synthetic.x, synthetic.y) })).join(' ');
+        const flagged = plain(describeAssumptions(Object.assign(workedExample(), { model: ols(synthetic.x, synthetic.y) })).join(' '));
         // C-1: outside the band is a warning, neutral on direction; x's own autocorrelation decides how much the slope's SE is affected.
-        expect(flagged).toMatch(/is 0\.33, outside the rough ±0\.16 range that independent errors would usually stay within with N = 156/);
+        expect(flagged).toMatch(/is \\hat\{\\rho\}_e = 0\.33, outside the rough \\pm 2\/\\sqrt\{N\} = \\pm 0\.16 range that independent errors would usually stay within with N = 156/);
         expect(flagged).toMatch(/not a formal test, and on its own it does not say whether the standard errors are too small or too large/);
-        expect(flagged).toMatch(/lag-1 autocorrelation of US 2Y’s changes is 0\.05, close to zero, so the slope’s standard error may be little affected, although this check cannot establish that/);
+        expect(flagged).toMatch(/lag-1 autocorrelation of US 2Y’s changes is \\hat\{\\rho\}_x = 0\.05, close to zero, so the slope’s standard error may be little affected, although this check cannot establish that/);
         expect(flagged).not.toMatch(/probably too small|effective sample/);
         // Levels of two unrelated random walks: x is itself autocorrelated, so the direction is left open.
         const levels = REFERENCE.regression.pipelineWeeklyLevels;
@@ -146,23 +154,24 @@ describe('regression section on the page', () => {
     it('shows the equation, coefficients, fit, reading, charts and working for the default pair', async () => {
         await open('?s=us2y,usdjpy&p=5y&f=w&t=levels');
         expect(document.querySelector('[data-regression]')).not.toBeNull();
-        expect(text('[data-regression-equation]')).toMatch(/^USD\/JPY return \(%\) = −?\d\.\d+ [+−] \d\.\d+ × US 2Y change \(bp\) \+ residual$/);
+        expect(text('[data-regression-equation]')).toMatch(/^y_t = -?\d\.\d+ [+-] \d\.\d+\\, x_t \+ e_t ?y_t: the weekly USD\/JPY return, in %, in week t; ?x_t: the weekly US 2Y change, in bp, in the same week; ?e_t: the residual/);
+        expect(document.querySelector('[data-regression-equation] .math--display .katex-mathml math')).not.toBeNull();
         const rows = [...document.querySelectorAll('[data-regression-coefficients] tbody tr')];
-        expect(rows.map((row) => row.querySelector('th a.analysis__term').textContent)).toEqual(['Intercept (α)', 'Slope (β)']);
+        expect(rows.map((row) => readableText(row.querySelector('th a.analysis__term')))).toEqual(['Intercept \\hat{\\alpha}', 'Slope \\hat{\\beta}']);
         expect(rows.map((row) => row.querySelector('.analysis__unit').textContent)).toEqual(['%', '% per bp']);
         expect(rows[1].querySelectorAll('td')).toHaveLength(5);
         const stats = Object.fromEntries([...document.querySelectorAll('[data-regression-stats] div')]
-            .map((row) => [row.querySelector('dt').textContent, row.querySelector('dd').textContent]));
+            .map((row) => [readableText(row.querySelector('dt')), row.querySelector('dd').textContent]));
         expect(stats['N (changes)']).toBe('103');
         expect(stats['Degrees of freedom']).toBe('101');
-        expect(stats['R²']).toMatch(/^0\.\d\d$/);
+        expect(stats['R^2']).toMatch(/^0\.\d\d$/);
         expect(text('[data-regression-reading]')).toMatch(/not evidence that US 2Y moves USD\/JPY/);
         expect(text('[data-regression-quotation]')).toMatch(/yen per US dollar/);
         expect(document.querySelectorAll('.analysis__chart--scatter .chart__dot')).toHaveLength(103);
         expect(document.querySelector('.analysis__chart--scatter .chart__fit')).not.toBeNull();
         expect(document.querySelector('.analysis__chart--residuals svg')).not.toBeNull();
         expect(text('[data-regression-assumptions]')).toMatch(/lag-1 autocorrelation of the residuals/);
-        expect(text('[data-regression-working]')).toMatch(/β = Sxy \/ Sxx = /);
+        expect(text('[data-regression-working]')).toMatch(/\\hat\{\\beta\} = S_\{xy\} \/ S_\{xx\} = /);
         expect(document.querySelectorAll('[data-regression-working] tbody tr')).toHaveLength(5);
         expect(document.querySelector('[data-regression-observations] a[download]').getAttribute('href')).toMatch(/^data:text\/csv/);
     });
@@ -178,12 +187,12 @@ describe('regression section on the page', () => {
         const history = await open('?s=us2y,usdjpy&p=5y&f=w&t=levels');
         document.querySelector('[data-regression-swap]').click();
         await vi.waitFor(() => expect(lastUrl(history)).toBe('?s=us2y,usdjpy&p=5y&f=w&t=levels&r=us2y,usdjpy'));
-        await vi.waitFor(() => expect(text('[data-regression-equation]')).toMatch(/^US 2Y change \(bp\) = .* × USD\/JPY return \(%\) \+ residual$/));
+        await vi.waitFor(() => expect(text('[data-regression-equation]')).toMatch(/y_t: the weekly US 2Y change, in bp.*x_t: the weekly USD\/JPY return, in %/));
     });
 
     it('reads the roles from the URL and avoids regressing a series on itself', async () => {
         const history = await open('?s=us2y,usdjpy,wti&p=5y&f=w&t=levels&r=wti,us2y');
-        expect(text('[data-regression-equation]')).toMatch(/^WTI return \(%\) = .* × US 2Y change \(bp\)/);
+        expect(text('[data-regression-equation]')).toMatch(/y_t: the \w+ WTI return, in %.*x_t: the \w+ US 2Y change, in bp/);
         expect(document.querySelector('[data-regression-quotation]')).toBeNull();
         const y = document.querySelector('[data-regression-y]');
         y.value = 'us2y';
@@ -194,7 +203,7 @@ describe('regression section on the page', () => {
     it('reports invalid roles from the URL and falls back to the default', async () => {
         await open('?s=us2y,usdjpy&f=w&r=us2y,us2y');
         expect(text('[data-analysis-notice]')).toMatch(/regression must use two different selected series/);
-        expect(text('[data-regression-equation]')).toMatch(/^USD\/JPY return/);
+        expect(text('[data-regression-equation]')).toMatch(/y_t: the \w+ USD\/JPY return/);
     });
 
     it('mentions asynchronous timing at daily frequency', async () => {
@@ -248,7 +257,7 @@ describe('regression edge cases', () => {
         });
         let working;
         expect(() => { working = workedCalculation(prepared); }).not.toThrow();
-        expect(working.textContent).toMatch(/Not defined here: every point lies on the line \(RSS = 0\)/);
+        expect(readableText(working)).toMatch(/Not defined here: every point lies on the line \(\\RSS = 0\)/);
         expect(precise(null)).toBe('—');
     });
 
@@ -289,8 +298,8 @@ describe('regression wording rules', () => {
             model: Object.assign({}, workedExample().model, { residualAutocorrelation: rho, explanatoryAutocorrelation: 0.002, n })
         });
         // 2/√259 = 0.1243: −0.116 is inside, but both round to 0.12.
-        expect(describeAssumptions(stub(-0.116, 259))[0]).toMatch(/is −0\.116, inside the rough ±0\.124 range/);
-        expect(describeAssumptions(stub(-0.127, 520))[0]).toMatch(/is −0\.13, outside the rough ±0\.09 range/);
+        expect(plain(describeAssumptions(stub(-0.116, 259))[0])).toMatch(/is \\hat\{\\rho\}_e = -0\.116, inside the rough \\pm 2\/\\sqrt\{N\} = \\pm 0\.124 range/);
+        expect(plain(describeAssumptions(stub(-0.127, 520))[0])).toMatch(/is \\hat\{\\rho\}_e = -0\.13, outside the rough \\pm 2\/\\sqrt\{N\} = \\pm 0\.09 range/);
     });
 });
 
@@ -371,7 +380,7 @@ describe('regression results: inspection, stability and links', () => {
 
     it('handles the monthly frequency with a third series selected', async () => {
         await open('?s=us2y,usdjpy,wti&p=5y&f=m&t=levels');
-        expect(text('[data-regression-equation]')).toMatch(/^USD\/JPY return/);
+        expect(text('[data-regression-equation]')).toMatch(/y_t: the \w+ USD\/JPY return/);
         expect(text('[data-regression-problem]') || '').toBe('');
         const n = document.querySelectorAll('[data-regression-observations] tbody tr').length;
         expect(n).toBeGreaterThan(20);
@@ -381,9 +390,12 @@ describe('regression results: inspection, stability and links', () => {
 
 describe('regression teaching notes', () => {
     const page = new DOMParser().parseFromString(PAGE, 'text/html');
-    const note = (id) => page.getElementById('learn-' + id)?.textContent.replace(/\s+/g, ' ');
+    renderMath(page.body);
+    const note = (id) => readableText(page.getElementById('learn-' + id));
     const worked = REFERENCE.regression.worked;
     const round = (value, decimals) => value.toFixed(decimals).replace('-', '−');
+    // Inside a formula a minus is an ASCII hyphen, which KaTeX typesets as a minus sign.
+    const tex = (value, decimals) => value.toFixed(decimals);
 
     it('covers every topic, in a numbered contents list, with no promise of future features', () => {
         const ids = ['regression', 'ols', 'coefficients', 'residuals', 'r2', 'standard-errors', 't-p', 'intervals', 'df', 'economic',
@@ -408,17 +420,17 @@ describe('regression teaching notes', () => {
         });
         expect(rows[5][10]).toBe(round(worked.rss, 4));
         expect(rows[5][7]).toBe(round(worked.tss, 4));
-        expect(note('ols')).toContain('β = 3.70 / 60 = ' + round(worked.slope, 4));
-        expect(note('ols')).toContain('α = 0.02 − 0.0617 × 1 = ' + round(worked.intercept, 4));
-        expect(note('ols')).toContain('= ' + round(worked.r2, 3));
+        expect(note('ols')).toContain('\\hat{\\beta} = 3.70 / 60 = ' + tex(worked.slope, 4));
+        expect(note('ols')).toContain('\\hat{\\alpha} = 0.02 - 0.0617 \\times 1 = ' + tex(worked.intercept, 4));
+        expect(note('ols')).toContain('= ' + tex(worked.r2, 3));
     });
 
     it('quotes standard errors, t, p, critical values and intervals that agree with statsmodels, with the spreadsheet functions', () => {
-        expect(note('residuals')).toContain('s = √(0.0798 / 3) = ' + round(worked.residualSE, 3));
-        expect(note('standard-errors')).toContain('= 0.163 / 7.75 = ' + round(worked.seSlope, 4));
-        expect(note('standard-errors')).toContain('x̄² = 1');
-        expect(note('standard-errors')).toContain('= ' + round(worked.seIntercept, 4) + '.');
-        expect(note('t-p')).toContain('t = 0.0617 / 0.0211 = ' + round(worked.tSlope, 2));
+        expect(note('residuals')).toContain('s = \\sqrt{0.0798 / 3} = ' + tex(worked.residualSE, 3));
+        expect(note('standard-errors')).toContain('= 0.163 / 7.75 = ' + tex(worked.seSlope, 4));
+        expect(note('standard-errors')).toContain('\\bar{x}^2 = 1');
+        expect(note('standard-errors')).toContain('= ' + tex(worked.seIntercept, 4) + '.');
+        expect(note('t-p')).toContain('t = 0.0617 / 0.0211 = ' + tex(worked.tSlope, 2));
         expect(note('t-p')).toContain('=T.DIST.2T(ABS(t), df)');
         expect(note('t-p')).toContain('returns ' + round(worked.pSlope, 3));
         expect(note('t-p')).toMatch(/not the probability that the null hypothesis is true/);
@@ -429,17 +441,17 @@ describe('regression teaching notes', () => {
         const chain = [...page.querySelectorAll('[data-worked-chain] tbody tr')].map((row) => row.lastElementChild.textContent);
         expect(chain).toEqual([round(worked.slope, 4), round(worked.seSlope, 4), round(worked.tSlope, 2), round(worked.pSlope, 3),
             round(worked.tCritical, 2), round(worked.ciSlope[0], 3) + ' to ' + round(worked.ciSlope[1], 3)]);
-        expect(note('coefficients')).toContain('s<sub>x</sub>'.replace(/<\/?sub>/g, '') + ' = √(60 / 4) = ' + round(worked.sdX, 2));
-        expect(note('coefficients')).toContain('= √(0.308 / 4) = ' + round(worked.sdY, 3));
+        expect(note('coefficients')).toContain('s_x = \\sqrt{60 / 4} = ' + tex(worked.sdX, 2));
+        expect(note('coefficients')).toContain('= \\sqrt{0.308 / 4} = ' + tex(worked.sdY, 3));
     });
 
     it('explains the autocorrelation diagnostic neutrally, with the worked and market figures (C-1)', () => {
         const text = note('autocorrelation');
-        expect(text).toContain('ρ̂e = ' + round(worked.residualAutocorrelation, 2));
+        expect(text).toContain('\\hat{\\rho}_e = -0.0449 / 0.0798 = ' + tex(worked.residualAutocorrelation, 2));
         expect(round(worked.residualAutocorrelation, 2)).toBe('−0.56');
-        expect(text).toContain('±0.89');
-        expect(text).toMatch(/−0\.127, outside the ±0\.088 range, while ρ̂x = 0\.03/);
-        expect(text).toMatch(/\(1 \+ ρxρe\) \/ \(1 − ρxρe\)/);
+        expect(text).toContain('\\pm 0.89');
+        expect(text).toMatch(/\\hat\{\\rho\}_e = -0\.127, outside the \\pm 0\.088 range, while \\hat\{\\rho\}_x = 0\.03/);
+        expect(text).toContain('\\frac{1 + \\rho_x \\rho_e}{1 - \\rho_x \\rho_e}');
         expect(text).toMatch(/does not by itself show that the standard errors are too small, or too large/);
         expect(text).not.toMatch(/probably too small|effective sample/);
     });
@@ -448,9 +460,9 @@ describe('regression teaching notes', () => {
         const levels = REFERENCE.regression.pipelineWeeklyLevels;
         const changes = REFERENCE.regression.pipelineWeekly;
         const text = note('spurious');
-        expect(text).toContain('R² = ' + round(levels.r2, 2) + ', t = ' + round(levels.tSlope, 1) + ' and p = ' + levels.pSlope.toFixed(8));
+        expect(text).toContain('R^2 = ' + tex(levels.r2, 2) + ', t = ' + tex(levels.tSlope, 1) + ' and p = ' + levels.pSlope.toFixed(8));
         expect(text).toContain('autocorrelation is ' + round(levels.residualAutocorrelation, 2));
-        expect(text).toContain('R² = ' + round(changes.r2, 2) + ' and p = ' + round(changes.pSlope, 2));
+        expect(text).toContain('R^2 = ' + tex(changes.r2, 2) + ' and p = ' + tex(changes.pSlope, 2));
         expect(text).toMatch(/not a cure-all/);
         expect(text).toMatch(/cointegration/);
     });

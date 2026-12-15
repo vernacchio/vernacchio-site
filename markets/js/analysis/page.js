@@ -6,6 +6,7 @@ import { getIndicator } from '../indicators.js';
 import { MULTI_COLORS, MULTI_DASHES, observeWidth, renderMultiSeriesChart, renderTimeSeriesChart } from '../ui/charts.js';
 import { clear, h } from '../ui/dom.js';
 import { formatObservationDate, formatRetrievedAt, formatValue } from '../ui/format.js';
+import { renderMath } from '../ui/math.js';
 import { pairFromMatrix, prepareComparison, prepareCorrelation, toCsv } from './prepare.js';
 import { renderRegression } from './regression-view.js';
 import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, regressionFor, serializeState, WINDOWS, windowFor } from './state.js';
@@ -82,7 +83,7 @@ export function describeCorrelation(prepared) {
             + noun + 's in which ' + b + '’s ' + changeName(focus.b) + ' was also above its average.'
         : noun.charAt(0).toUpperCase() + noun.slice(1) + 's in which ' + a + '’s ' + changeName(focus.a) + ' was above its average tended to be '
             + noun + 's in which ' + b + '’s ' + changeName(focus.b) + ' was below its average.');
-    sentences.push('r² = ' + formatValue({ unit: 'correlation', decimals: 2 }, focus.r * focus.r) + ': a straight line relating the two accounts for about '
+    sentences.push('\\(r^2 = ' + formatValue({ unit: 'correlation', decimals: 2 }, focus.r * focus.r) + '\\): a straight line relating the two accounts for about '
         + Math.round(focus.r * focus.r * 100) + '% of the variation in either, in this sample.');
     if (focus.interval && focus.interval.lower <= 0 && focus.interval.upper >= 0) {
         sentences.push('The interval includes zero, so this sample cannot distinguish the relationship from no linear relationship at all.');
@@ -108,6 +109,10 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
     let request = 0;
     // Resize observers of the charts currently shown; disconnected before each redraw.
     let observers = [];
+
+    // Typeset the teaching notes' mathematics (CLAUDE.md §6B). The notes start closed, so
+    // nothing visible moves; results drawn later are typeset as they are drawn.
+    renderMath(root.querySelector('.analysis__learn'));
 
     notice.textContent = parsed.notices.join(' ');
     notice.hidden = !parsed.notices.length;
@@ -399,7 +404,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
 
         section.appendChild(h('h3', { className: 'analysis__subheading', text: focus.a.name + ' and ' + focus.b.name }));
         section.appendChild(h('dl', { className: 'analysis__stats', dataset: { correlationStats: '' } }, [
-            h('div', null, [h('dt', { text: 'Correlation (r)' }), h('dd', { text: formatR(focus.r) })]),
+            h('div', null, [h('dt', { text: 'Correlation \\(r\\)' }), h('dd', { text: formatR(focus.r) })]),
             h('div', null, [h('dt', { text: '95% interval' }), h('dd', { text: focus.interval ? formatR(focus.interval.lower) + ' to ' + formatR(focus.interval.upper) : '—' })]),
             h('div', null, [h('dt', { text: 'N (changes)' }), h('dd', { text: String(focus.n) })]),
             h('div', null, [h('dt', { text: 'Period' }), h('dd', { text: focus.firstKey ? formatObservationDate(focus.firstKey) + ' – ' + formatObservationDate(focus.lastKey) : '—' })])
@@ -443,7 +448,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         section.appendChild(h('div', { className: 'analysis__table-wrap' }, [
             h('table', { className: 'analysis__table analysis__years', dataset: { correlationYears: '' } }, [
                 h('caption', { text: 'By calendar year: the same pair, each year on its own' }),
-                h('thead', null, [h('tr', null, ['Year', 'r', '95% interval', 'N'].map(function (label, index) {
+                h('thead', null, [h('tr', null, ['Year', '\\(r\\)', '95% interval', '\\(N\\)'].map(function (label, index) {
                     return h('th', { scope: 'col', className: index ? 'num' : '', text: label });
                 }))]),
                 h('tbody', null, prepared.byYear.map(function (year) {
@@ -459,6 +464,7 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         section.appendChild(h('p', { className: 'analysis__note', text: 'Years with fewer than 10 changes are shown without a coefficient. '
             + 'The 95% intervals use the Fisher z-transformation, which assumes independent observations from a roughly normal distribution; '
             + 'market changes have fat tails and changing volatility, so read the intervals as approximate.' }));
+        renderMath(section);
     }
 
     syncControls();

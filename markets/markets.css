@@ -2037,3 +2037,85 @@ a.quote:hover {
         padding-left: 16px;
     }
 }
+
+/* ---- Mathematics (KaTeX, self-hosted in /lib/katex/; DECISIONS.md D-026, CLAUDE.md §6B) ----
+   KaTeX's own size (1.21em) is tuned for Computer Modern beside a serif of the same size;
+   beside this site's text it reads large, so inline maths is brought down to sit in the line.
+   Display maths is left-aligned like the rest of the editorial layout, and a long equation
+   scrolls inside its own box on a narrow screen rather than widening the page. */
+.math .katex {
+    font-size: 1.08em;
+    text-rendering: optimizeLegibility;
+}
+
+/* Inline maths with an adjacent bracket or punctuation (math.js wraps them together): no
+   break between the formula and its comma, while a long formula can still break inside. */
+.math-group {
+    white-space: nowrap;
+}
+
+.math-group > .math {
+    white-space: normal;
+}
+
+/* styles.css sets the site font on every element (`*`), which would stop KaTeX's glyphs
+   inheriting its maths fonts. KaTeX's own font rules (two classes) still win over this one. */
+.katex * {
+    font-family: inherit;
+}
+
+.math--display {
+    display: block;
+    max-width: 100%;
+    margin: 0.9rem 0 1rem;
+    padding: 0.2rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.math--display .katex-display {
+    margin: 0;
+    text-align: left;
+}
+
+.math--display .katex-display > .katex {
+    text-align: left;
+    font-size: 1.12em;
+}
+
+/* If KaTeX could not load, the source is shown quietly rather than as code. */
+.math--unrendered {
+    font-family: Georgia, "Times New Roman", serif;
+    font-style: italic;
+}
+
+/* A key equation: set apart by a rule, not a card. */
+.equation {
+    margin: 1.1rem 0 1.2rem;
+    padding: 0.1rem 0 0.1rem 0.9rem;
+    border-left: 2px solid rgba(73, 71, 71, 0.25);
+}
+
+.equation .math--display {
+    margin: 0.3rem 0;
+}
+
+/* "where …": the variables of the equation above, defined one per line. */
+.equation__where {
+    margin: 0.35rem 0 0.2rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    color: #3d3b3b;
+}
+
+.equation__where li + li {
+    margin-top: 0.15rem;
+}
+
+.equation__where-lead {
+    margin: 0.4rem 0 0.1rem;
+    font-size: 0.92rem;
+    color: #3d3b3b;
+}

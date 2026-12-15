@@ -6,6 +6,7 @@
 import { observeWidth, renderScatterChart, renderTimeSeriesChart } from '../ui/charts.js';
 import { h } from '../ui/dom.js';
 import { formatObservationDate, formatValue, MINUS } from '../ui/format.js';
+import { renderMath, texNumber } from '../ui/math.js';
 import { pairRationale, WORKED_EXAMPLES } from './pairs.js';
 import { MIN_CHANGES_PER_YEAR, prepareRegression } from './prepare.js';
 
@@ -48,9 +49,27 @@ export function formatP(p) {
     return p < 0.001 ? '< 0.001' : fixed(p, 3);
 }
 
-// "p < 0.001" or "p = 0.031"
+// "p < 0.001" or "p = 0.031", as inline mathematics.
 function pPhrase(p) {
-    return p < 0.001 ? 'p < 0.001' : 'p = ' + fixed(p, 3);
+    return p < 0.001 ? '\\(p < 0.001\\)' : '\\(p = ' + texNumber(fixed(p, 3)) + '\\)';
+}
+
+// A number for an inline formula: precise(), with an exponent written as × 10ⁿ.
+export function texPrecise(value) {
+    const text = texNumber(precise(value));
+    const exponent = text.match(/^(-?[\d.]+)e([+-]?\d+)$/);
+    return exponent ? exponent[1] + ' \\times 10^{' + Number(exponent[2]) + '}' : text;
+}
+
+// A factor in a product: negative numbers in parentheses, so 0.06 × (−1.5) is unambiguous.
+function texFactor(value) {
+    const text = texPrecise(value);
+    return text.charAt(0) === '-' ? '(' + text + ')' : text;
+}
+
+// A unit after a number in a formula: "%" closes up, anything else takes a space.
+function unitAfter(unit) {
+    return unit.charAt(0) === '%' ? unit : ' ' + unit;
 }
 
 // ---- Units -------------------------------------------------------------------------
@@ -148,7 +167,7 @@ export function describeRegression(prepared) {
 
     sentences.push('Sample: ' + model.n + ' ' + prepared.frequency.id + ' changes from '
         + formatObservationDate(prepared.firstKey) + ' to ' + formatObservationDate(prepared.lastKey)
-        + '. Each ' + noun + ', ' + yName + ' (y) is set against ' + xName + ' (x), and the line is fitted by ordinary least squares.'
+        + '. Each ' + noun + ', ' + yName + ' (\\(y\\)) is set against ' + xName + ' (\\(x\\)), and the line is fitted by ordinary least squares.'
         + (model.n < SMALL_SAMPLE
             ? ' This is a small sample: the intervals are wide, the p-values lean on the errors being roughly normal, and one unusual '
                 + noun + ' can move the line a long way.'
@@ -157,12 +176,12 @@ export function describeRegression(prepared) {
     sentences.push('Slope: in this sample, a ' + noun + ' in which ' + xName + ' was ' + xStepText(prepared) + ' higher was, on average, a '
         + noun + ' in which ' + yName + ' was ' + fixed(Math.abs(effect), decimals) + yUnitWords(prepared) + ' ' + (effect >= 0 ? 'higher' : 'lower')
         + ' (95% interval ' + signedFixed(model.ciSlope.lower * step, decimals) + ' to ' + signedFixed(model.ciSlope.upper * step, decimals)
-        + yUnitWords(prepared) + '). That is β = ' + fixed(model.slope, decimalsFor(model.seSlope)) + ' ' + slopeUnit(prepared) + ', multiplied by '
-        + step + '.');
+        + yUnitWords(prepared) + '). That is \\(\\hat{\\beta} = ' + texNumber(fixed(model.slope, decimalsFor(model.seSlope))) + '\\)' + unitAfter(slopeUnit(prepared))
+        + ', multiplied by ' + step + '.');
 
     if (model.pSlope !== null) {
         const includesZero = model.ciSlope.lower <= 0 && model.ciSlope.upper >= 0;
-        sentences.push('Uncertainty: the slope’s t-statistic is ' + fixed(model.tSlope, 2) + ' (' + pPhrase(model.pSlope) + '). '
+        sentences.push('Uncertainty: the slope’s t-statistic is \\(t = ' + texNumber(fixed(model.tSlope, 2)) + '\\) (' + pPhrase(model.pSlope) + '). '
             + (model.pSlope < 0.001
                 ? 'If the true slope were zero and the assumptions below held, an estimate this far from zero would arise less than 0.1% of the time.'
                 : 'If the true slope were zero and the assumptions below held, an estimate at least this far from zero would arise about '
@@ -173,17 +192,18 @@ export function describeRegression(prepared) {
 
     // Economic size: a typical (one standard deviation) move in x, through the line, against a typical move in y.
     const typicalEffect = model.slope * model.sdX;
-    sentences.push('Typical size: a typical ' + noun + '’s move in ' + x + ' (one standard deviation, ' + formatValue(xMeta, model.sdX)
+    sentences.push('Typical size: a typical ' + noun + '’s move in ' + x + ' (one standard deviation, \\(s_x\\) = ' + formatValue(xMeta, model.sdX)
         + ') corresponds, on the line, to a ' + measureName(prepared.y, prepared.yMeasure) + ' ' + formatValue(yMeta, Math.abs(typicalEffect))
         + (typicalEffect >= 0 ? ' higher' : ' lower') + ', against a typical ' + noun + '’s move in '
-        + y + ' of ' + formatValue(yMeta, model.sdY) + ': about ' + Math.round(Math.abs(typicalEffect) / model.sdY * 100)
-        + '% of it. Statistical significance says how surely the slope differs from zero, not whether it is large enough to matter.');
+        + y + ' of \\(s_y\\) = ' + formatValue(yMeta, model.sdY) + ': about ' + Math.round(Math.abs(typicalEffect) / model.sdY * 100)
+        + '% of it. That ratio, \\(|\\hat{\\beta}|\\, s_x / s_y\\), equals the size of the correlation, \\(|r|\\): it compares typical moves, '
+        + 'where \\(R^2\\) compares variances. Statistical significance says how surely the slope differs from zero, not whether it is large enough to matter.');
 
     if (model.r2 !== null) {
-        sentences.push('Fit: R² = ' + fixed(model.r2, 2) + '. The line accounts for about ' + Math.round(model.r2 * 100) + '% of the '
+        sentences.push('Fit: \\(R^2 = ' + texNumber(fixed(model.r2, 2)) + '\\). The line accounts for about ' + Math.round(model.r2 * 100) + '% of the '
             + noun + '-to-' + noun + ' variation in ' + yName + ' in this sample, and leaves about ' + (100 - Math.round(model.r2 * 100))
-            + '% in the residuals: other influences and noise. With one explanatory series, R² is the square of the correlation (r = '
-            + fixed(prepared.r, 2) + ').');
+            + '% in the residuals: other influences and noise. With one explanatory series, \\(R^2\\) is the square of the correlation (\\(r = '
+            + texNumber(fixed(prepared.r, 2)) + '\\)).');
     }
 
     sentences.push('Intercept and typical miss: the residual standard error, ' + formatValue(yMeta, model.residualSE) + ', is the size of a typical miss: how far '
@@ -214,17 +234,17 @@ export function describeAssumptions(prepared) {
     if (rho !== null) {
         const xPart = rhoX === null ? '' : Math.abs(rhoX) <= band
             ? ' How much this matters for the slope’s standard error depends on whether x is itself autocorrelated. Here the lag-1 autocorrelation of '
-                + prepared.x.shortName + '’s changes is ' + fixed(rhoX, 2) + ', close to zero, so the slope’s standard error may be little affected, '
+                + prepared.x.shortName + '’s changes is \\(\\hat{\\rho}_x = ' + texNumber(fixed(rhoX, 2)) + '\\), close to zero, so the slope’s standard error may be little affected, '
                 + 'although this check cannot establish that.'
             : ' How much this matters for the slope’s standard error depends on whether x is itself autocorrelated. Here the lag-1 autocorrelation of '
-                + prepared.x.shortName + '’s changes is ' + fixed(rhoX, 2) + ', not close to zero, so the slope’s conventional standard error could be '
+                + prepared.x.shortName + '’s changes is \\(\\hat{\\rho}_x = ' + texNumber(fixed(rhoX, 2)) + '\\), not close to zero, so the slope’s conventional standard error could be '
                 + 'noticeably too small or too large; the direction depends on the signs and on dependence beyond one ' + noun + '.';
         items.push(Math.abs(rho) > band
-            ? 'Uncorrelated errors: the lag-1 autocorrelation of the residuals is ' + fixed(rho, rhoDecimals) + ', outside the rough ±' + fixed(band, rhoDecimals)
-                + ' range that independent errors would usually stay within with N = ' + model.n + '. That is a warning that the errors may be serially correlated, '
+            ? 'Uncorrelated errors: the lag-1 autocorrelation of the residuals is \\(\\hat{\\rho}_e = ' + texNumber(fixed(rho, rhoDecimals)) + '\\), outside the rough \\(\\pm 2/\\sqrt{N} = \\pm '
+                + texNumber(fixed(band, rhoDecimals)) + '\\) range that independent errors would usually stay within with \\(N = ' + model.n + '\\). That is a warning that the errors may be serially correlated, '
                 + 'not a formal test, and on its own it does not say whether the standard errors are too small or too large.' + xPart
-            : 'Uncorrelated errors: the lag-1 autocorrelation of the residuals is ' + fixed(rho, rhoDecimals) + ', inside the rough ±' + fixed(band, rhoDecimals)
-                + ' range that independent errors would usually stay within with N = ' + model.n + '. That is consistent with uncorrelated errors '
+            : 'Uncorrelated errors: the lag-1 autocorrelation of the residuals is \\(\\hat{\\rho}_e = ' + texNumber(fixed(rho, rhoDecimals)) + '\\), inside the rough \\(\\pm 2/\\sqrt{N} = \\pm '
+                + texNumber(fixed(band, rhoDecimals)) + '\\) range that independent errors would usually stay within with \\(N = ' + model.n + '\\). That is consistent with uncorrelated errors '
                 + 'but does not prove them: it looks only at neighbouring ' + noun + 's.');
     }
     items.push('Constant variance: the standard errors assume the residuals are equally spread throughout the sample. Market changes rarely are; '
@@ -257,8 +277,8 @@ export function describeAssumptions(prepared) {
 export function describeLevelsContrast(prepared) {
     const levels = prepared.levelsModel;
     if (!levels || levels.r2 === null || levels.residualAutocorrelation === null) return null;
-    return 'For contrast, regressing the levels of the same two series gives R² = ' + fixed(levels.r2, 2) + ' and a slope t-statistic of '
-        + fixed(levels.tSlope, 1) + ', but the residuals’ lag-1 autocorrelation is ' + fixed(levels.residualAutocorrelation, 2)
+    return 'For contrast, regressing the levels of the same two series gives \\(R^2 = ' + texNumber(fixed(levels.r2, 2)) + '\\) and a slope t-statistic of \\(t = '
+        + texNumber(fixed(levels.tSlope, 1)) + '\\), but the residuals’ lag-1 autocorrelation is \\(\\hat{\\rho}_e = ' + texNumber(fixed(levels.residualAutocorrelation, 2)) + '\\)'
         + (levels.residualAutocorrelation > 0.8
             ? ': the residuals wander rather than bounce around zero, a classic sign that levels statistics would be misleading. '
             : '. ')
@@ -305,11 +325,11 @@ function statsTable(prepared) {
     const model = prepared.model;
     const yu = unitText(prepared.yMeasure);
     const rows = [
-        { name: 'Intercept (α)', unit: yu, estimate: model.intercept, se: model.seIntercept, t: model.tIntercept, p: model.pIntercept, ci: model.ciIntercept },
-        { name: 'Slope (β)', unit: slopeUnit(prepared), estimate: model.slope, se: model.seSlope, t: model.tSlope, p: model.pSlope, ci: model.ciSlope }
+        { name: 'Intercept \\(\\hat{\\alpha}\\)', unit: yu, estimate: model.intercept, se: model.seIntercept, t: model.tIntercept, p: model.pIntercept, ci: model.ciIntercept },
+        { name: 'Slope \\(\\hat{\\beta}\\)', unit: slopeUnit(prepared), estimate: model.slope, se: model.seSlope, t: model.tSlope, p: model.pSlope, ci: model.ciSlope }
     ];
     const headings = [
-        ['', null], ['Estimate', 'coefficients'], ['Std error', 'standard-errors'], ['t', 't-p'], ['p-value', 't-p'], ['95% interval', 'intervals']
+        ['', null], ['Estimate', 'coefficients'], ['Std error', 'standard-errors'], ['\\(t\\)', 't-p'], ['\\(p\\)-value', 't-p'], ['95% interval', 'intervals']
     ];
     return h('div', { className: 'analysis__table-wrap' }, [
         h('table', { className: 'analysis__table analysis__coefficients', dataset: { regressionCoefficients: '' } }, [
@@ -341,17 +361,24 @@ export function equationText(prepared) {
         + ' × ' + measureName(prepared.x, prepared.xMeasure) + ' (' + unitText(prepared.xMeasure) + ') + residual';
 }
 
-// Text with S_xy, S_xx and S_yy written as subscripts.
-function withSubscripts(text) {
-    const parts = [];
-    let last = 0;
-    text.replace(/S_(xy|xx|yy)/g, function (match, sub, offset) {
-        parts.push(text.slice(last, offset), h('span', null, ['S', h('sub', { text: sub })]));
-        last = offset + match.length;
-        return match;
-    });
-    parts.push(text.slice(last));
-    return parts.filter(function (part) { return part !== ''; });
+// The fitted equation as display mathematics, y_t = α̂ + β̂ x_t + e_t with the estimates in
+// place, followed by what each symbol stands for (CLAUDE.md §6B: define every variable).
+export function equationTex(prepared) {
+    const model = prepared.model;
+    return 'y_t = ' + texNumber(fixed(model.intercept, decimalsFor(model.seIntercept)))
+        + (model.slope < 0 ? ' - ' : ' + ') + texNumber(fixed(Math.abs(model.slope), decimalsFor(model.seSlope))) + '\\, x_t + e_t';
+}
+
+function equationBlock(prepared) {
+    const frequency = prepared.frequency.id;
+    return h('div', { className: 'equation', dataset: { regressionEquation: '' } }, [
+        '\\[ ' + equationTex(prepared) + ' \\]',
+        h('ul', { className: 'equation__where' }, [
+            h('li', null, ['\\(y_t\\): the ' + frequency + ' ' + measureName(prepared.y, prepared.yMeasure) + ', in ' + unitText(prepared.yMeasure) + ', in ' + prepared.frequency.noun + ' \\(t\\);']),
+            h('li', null, ['\\(x_t\\): the ' + frequency + ' ' + measureName(prepared.x, prepared.xMeasure) + ', in ' + unitText(prepared.xMeasure) + ', in the same ' + prepared.frequency.noun + ';']),
+            h('li', null, ['\\(e_t\\): the residual, the part of \\(y_t\\) the line does not account for. The two numbers are the estimates \\(\\hat{\\alpha}\\) and \\(\\hat{\\beta}\\).'])
+        ])
+    ]);
 }
 
 function csvFor(prepared) {
@@ -376,7 +403,9 @@ export function workedCalculation(prepared) {
     const shown = Math.min(5, model.n);
     const xu = unitText(prepared.xMeasure);
     const yu = unitText(prepared.yMeasure);
-    const head = ['Change to', 'x (' + xu + ')', 'y (' + yu + ')', 'x − x̄', 'y − ȳ', '(x − x̄)(y − ȳ)', '(x − x̄)²', 'fitted ŷ', 'residual e'];
+    const head = ['Change to', '\\(x_t\\) (' + xu + ')', '\\(y_t\\) (' + yu + ')', '\\(x_t - \\bar{x}\\)', '\\(y_t - \\bar{y}\\)', '\\((x_t - \\bar{x})(y_t - \\bar{y})\\)',
+        '\\((x_t - \\bar{x})^2\\)', 'fitted \\(\\hat{y}_t\\)', 'residual \\(e_t\\)'];
+    const n = texPrecise;
     const rows = [];
     for (let index = 0; index < shown; index += 1) {
         const dx = xs[index] - model.meanX;
@@ -387,34 +416,38 @@ export function workedCalculation(prepared) {
     }
     const hasInference = model.pSlope !== null;
     const steps = [
-        ['Averages', 'x̄ = ' + precise(model.meanX) + ' ' + xu + ', ȳ = ' + precise(model.meanY) + ' ' + yu + ' (each sum divided by N = ' + model.n + ').'],
-        ['Sums of squares and cross-products', 'S_xy = Σ(x − x̄)(y − ȳ) = ' + precise(model.sxy) + ', S_xx = Σ(x − x̄)² = ' + precise(model.sxx)
-            + ' and S_yy = Σ(y − ȳ)² = ' + precise(model.syy) + '.'],
-        ['Slope and intercept', 'β = S_xy / S_xx = ' + precise(model.sxy) + ' / ' + precise(model.sxx) + ' = ' + precise(model.slope) + ' ' + slopeUnit(prepared)
-            + '; α = ȳ − β·x̄ = ' + precise(model.meanY) + ' − ' + precise(model.slope) + ' × ' + precise(model.meanX) + ' = ' + precise(model.intercept) + ' ' + yu + '.'],
-        ['Fitted values and residuals', 'For each period, ŷ = α + β·x and e = y − ŷ (the first rows are in the table). The residuals add up to zero.'],
-        ['R²', 'RSS = Σe² = ' + precise(model.rss) + '; TSS = Σ(y − ȳ)² = S_yy = ' + precise(model.tss) + '; R² = 1 − RSS / TSS = ' + precise(model.r2) + '.'],
-        ['Residual standard error', 's = √(RSS / (N − 2)) = √(' + precise(model.rss) + ' / ' + model.df + ') = ' + precise(model.residualSE) + ' ' + yu + '.'],
-        ['Standard errors', 'SE(β) = s / √S_xx = ' + precise(model.residualSE) + ' / √' + precise(model.sxx) + ' = ' + precise(model.seSlope)
-            + '; SE(α) = s × √(1/N + x̄² / S_xx) = ' + precise(model.residualSE) + ' × √(1/' + model.n + ' + ' + precise(model.meanX * model.meanX)
-            + ' / ' + precise(model.sxx) + ') = ' + precise(model.seIntercept) + '.']
+        ['Averages', '\\(\\bar{x} = ' + n(model.meanX) + '\\)' + unitAfter(xu) + ', \\(\\bar{y} = ' + n(model.meanY) + '\\)' + unitAfter(yu)
+            + ' (each sum divided by \\(N = ' + model.n + '\\)).'],
+        ['Sums of squares and cross-products', '\\(S_{xy} = \\sum_t (x_t - \\bar{x})(y_t - \\bar{y}) = ' + n(model.sxy) + '\\), \\(S_{xx} = \\sum_t (x_t - \\bar{x})^2 = '
+            + n(model.sxx) + '\\) and \\(S_{yy} = \\sum_t (y_t - \\bar{y})^2 = ' + n(model.syy) + '\\).'],
+        ['Slope and intercept', '\\(\\hat{\\beta} = S_{xy} / S_{xx} = ' + n(model.sxy) + ' / ' + n(model.sxx) + ' = ' + n(model.slope) + '\\)' + unitAfter(slopeUnit(prepared))
+            + '; \\(\\hat{\\alpha} = \\bar{y} - \\hat{\\beta}\\bar{x} = ' + n(model.meanY) + ' - ' + texFactor(model.slope) + ' \\times ' + texFactor(model.meanX) + ' = '
+            + n(model.intercept) + '\\)' + unitAfter(yu) + '.'],
+        ['Fitted values and residuals', 'For each period, \\(\\hat{y}_t = \\hat{\\alpha} + \\hat{\\beta} x_t\\) and \\(e_t = y_t - \\hat{y}_t\\) (the first rows are in the table). '
+            + 'The residuals add up to zero.'],
+        ['\\(R^2\\)', '\\(\\RSS = \\sum_t e_t^2 = ' + n(model.rss) + '\\); \\(\\TSS = \\sum_t (y_t - \\bar{y})^2 = S_{yy} = ' + n(model.tss) + '\\); \\(R^2 = 1 - \\RSS / \\TSS = '
+            + n(model.r2) + '\\).'],
+        ['Residual standard error', '\\(s = \\sqrt{\\RSS / (N - 2)} = \\sqrt{' + n(model.rss) + ' / ' + model.df + '} = ' + n(model.residualSE) + '\\)' + unitAfter(yu) + '.'],
+        ['Standard errors', '\\(\\SE(\\hat{\\beta}) = s / \\sqrt{S_{xx}} = ' + n(model.residualSE) + ' / \\sqrt{' + n(model.sxx) + '} = ' + n(model.seSlope)
+            + '\\); \\(\\SE(\\hat{\\alpha}) = s \\sqrt{1/N + \\bar{x}^2 / S_{xx}} = ' + n(model.residualSE) + ' \\times \\sqrt{1/' + model.n + ' + '
+            + n(model.meanX * model.meanX) + ' / ' + n(model.sxx) + '} = ' + n(model.seIntercept) + '\\).']
     ];
     if (hasInference) {
-        steps.push(['t-statistic and p-value', 't = β / SE(β) = ' + precise(model.slope) + ' / ' + precise(model.seSlope) + ' = ' + precise(model.tSlope)
-            + '. The two-sided p-value is the probability that a t distribution with ' + model.df + ' degrees of freedom lies at least '
-            + fixed(Math.abs(model.tSlope), 2) + ' from zero: ' + precise(model.pSlope) + '. In a spreadsheet: =T.DIST.2T(' + fixed(Math.abs(model.tSlope), 4)
+        steps.push(['\\(t\\)-statistic and \\(p\\)-value', '\\(t = \\hat{\\beta} / \\SE(\\hat{\\beta}) = ' + n(model.slope) + ' / ' + n(model.seSlope) + ' = ' + n(model.tSlope)
+            + '\\). The two-sided \\(p\\)-value is the probability that a \\(t\\) distribution with ' + model.df + ' degrees of freedom lies at least '
+            + fixed(Math.abs(model.tSlope), 2) + ' from zero: \\(p = ' + n(model.pSlope) + '\\). In a spreadsheet: =T.DIST.2T(' + fixed(Math.abs(model.tSlope), 4)
             + ', ' + model.df + ').']);
-        steps.push(['95% interval', 'The critical value t* = ' + precise(model.tCritical) + ' leaves 2.5% in each tail of a t distribution with ' + model.df
-            + ' degrees of freedom (in a spreadsheet: =T.INV.2T(0.05, ' + model.df + ')). β ± t* × SE(β) = ' + precise(model.slope) + ' ± '
-            + precise(model.tCritical) + ' × ' + precise(model.seSlope) + ' = ' + precise(model.ciSlope.lower) + ' to ' + precise(model.ciSlope.upper) + '.']);
+        steps.push(['95% interval', 'The critical value \\(t^{*} = ' + n(model.tCritical) + '\\) leaves 2.5% in each tail of a \\(t\\) distribution with ' + model.df
+            + ' degrees of freedom (in a spreadsheet: =T.INV.2T(0.05, ' + model.df + ')). \\(\\hat{\\beta} \\pm t^{*} \\times \\SE(\\hat{\\beta}) = ' + n(model.slope) + ' \\pm '
+            + n(model.tCritical) + ' \\times ' + n(model.seSlope) + '\\), from \\(' + n(model.ciSlope.lower) + '\\) to \\(' + n(model.ciSlope.upper) + '\\).']);
     } else {
-        steps.push(['t-statistic, p-value and interval', 'Not defined here: every point lies on the line (RSS = 0), so the standard errors are zero.']);
+        steps.push(['\\(t\\)-statistic, \\(p\\)-value and interval', 'Not defined here: every point lies on the line (\\(\\RSS = 0\\)), so the standard errors are zero.']);
     }
     steps.push(['Checking it', 'In Excel or Google Sheets, =LINEST(y range, x range, TRUE, TRUE) returns the slope and intercept (first row), their standard errors '
-        + '(second row), and R² with the residual standard error (third row).']);
-    return h('details', { className: 'analysis__data analysis__working', dataset: { regressionWorking: '' } }, [
+        + '(second row), and \\(R^2\\) with the residual standard error (third row).']);
+    const details = h('details', { className: 'analysis__data analysis__working', dataset: { regressionWorking: '' } }, [
         h('summary', { text: 'The calculation, step by step, on this sample' }),
-        h('p', { className: 'analysis__note', text: 'x is ' + measureName(prepared.x, prepared.xMeasure) + ' (' + xu + ') and y is '
+        h('p', { className: 'analysis__note', text: '\\(x_t\\) is ' + measureName(prepared.x, prepared.xMeasure) + ' (' + xu + ') and \\(y_t\\) is '
             + measureName(prepared.y, prepared.yMeasure) + ' (' + yu + '), per ' + prepared.frequency.noun + '. The first ' + shown + ' of '
             + model.n + ' rows are below; all of them are in “Inspect all ' + model.n + ' observations” and in the download, so every figure can be reproduced in a spreadsheet.' }),
         h('div', { className: 'analysis__table-wrap' }, [
@@ -424,9 +457,11 @@ export function workedCalculation(prepared) {
             ])
         ]),
         h('ol', { className: 'analysis__steps' }, steps.map(function (item) {
-            return h('li', null, [h('strong', { text: item[0] + '. ' })].concat(withSubscripts(item[1])));
+            return h('li', null, [h('strong', { text: item[0] + '. ' }), item[1]]);
         }))
     ]);
+    renderMath(details);
+    return details;
 }
 
 // Every observation used, with fitted values and residuals, plus the CSV.
@@ -513,7 +548,7 @@ export function renderRegression(output, series, { frequency, roles, onRoles }) 
         h('h2', { id: 'regression-title', className: 'analysis__heading', text: 'Regression of changes' }),
         h('p', { className: 'analysis__note analysis__intro-note' }, [
             'Regression asks how much one market has moved, on average, when another moved one unit more than usual. Choose the series to explain '
-            + '(y, the dependent variable) and the series that might explain it (x, the explanatory variable). The line is fitted to ' + prepared.frequency.id
+            + '(\\(y\\), the dependent variable) and the series that might explain it (\\(x\\), the explanatory variable). The line is fitted to ' + prepared.frequency.id
             + ' changes (basis points for yields and spreads, percentage returns for prices) whatever the charts above show, over the same aligned ' + noun
             + 's as the pair’s correlation. Underlined terms open the note that explains them; start with ',
             term('what regression asks', 'regression'), '.'
@@ -540,8 +575,8 @@ export function renderRegression(output, series, { frequency, roles, onRoles }) 
     const swap = h('button', { type: 'button', className: 'range__button analysis__swap', dataset: { regressionSwap: '' }, text: 'Swap y and x' });
     swap.addEventListener('click', function () { onRoles([roles.x, roles.y]); });
     section.appendChild(h('div', { className: 'analysis__correlation-controls' }, [
-        h('label', { className: 'analysis__date', for: 'regression-y' }, [h('span', { text: 'Explain this (y, dependent)' }), ySelect]),
-        h('label', { className: 'analysis__date', for: 'regression-x' }, [h('span', { text: 'Using this (x, explanatory)' }), xSelect]),
+        h('label', { className: 'analysis__date', for: 'regression-y' }, [h('span', { text: 'Explain this (\\(y\\), dependent)' }), ySelect]),
+        h('label', { className: 'analysis__date', for: 'regression-x' }, [h('span', { text: 'Using this (\\(x\\), explanatory)' }), xSelect]),
         swap
     ]));
     section.appendChild(h('p', { className: 'analysis__examples', dataset: { regressionExamples: '' } }, [h('span', { text: 'Worked examples: ' })]
@@ -559,14 +594,15 @@ export function renderRegression(output, series, { frequency, roles, onRoles }) 
     const problem = regressionProblem(prepared);
     if (problem) {
         section.appendChild(h('p', { className: 'analysis__message', dataset: { regressionProblem: '' }, text: problem }));
+        renderMath(section);
         return observers;
     }
     const model = prepared.model;
 
-    section.appendChild(h('p', { className: 'analysis__formula analysis__equation', dataset: { regressionEquation: '' }, text: equationText(prepared) }));
+    section.appendChild(equationBlock(prepared));
     section.appendChild(h('dl', { className: 'analysis__stats', dataset: { regressionStats: '' } }, [
-        h('div', null, [h('dt', null, [term('R²', 'r2')]), h('dd', { text: fixed(model.r2, 2) })]),
-        h('div', null, [h('dt', null, [term('N (changes)', 'df')]), h('dd', { text: String(model.n) })]),
+        h('div', null, [h('dt', null, [term('\\(R^2\\)', 'r2')]), h('dd', { text: fixed(model.r2, 2) })]),
+        h('div', null, [h('dt', null, [term('\\(N\\) (changes)', 'df')]), h('dd', { text: String(model.n) })]),
         h('div', null, [h('dt', null, [term('Degrees of freedom', 'df')]), h('dd', { text: String(model.df) })]),
         h('div', null, [h('dt', null, [term('Residual std error', 'residuals')]), h('dd', { text: formatValue(prepared.yMeasure.meta, model.residualSE) })]),
         h('div', null, [h('dt', { text: 'Period' }), h('dd', { text: formatObservationDate(prepared.firstKey) + ' – ' + formatObservationDate(prepared.lastKey) })])
@@ -653,5 +689,6 @@ export function renderRegression(output, series, { frequency, roles, onRoles }) 
 
     section.appendChild(workedCalculation(prepared));
     section.appendChild(observationsTable(prepared));
+    renderMath(section);
     return observers;
 }
