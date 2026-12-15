@@ -141,7 +141,10 @@ describe('the section in the Markets page', () => {
         expect(text).toContain('why does this method matter to someone working in markets, and when should it not be trusted?');
         expect(text).toContain('Experiments that use simulated or constructed data say so on the figure itself.');
         expect(text).toContain('No result here is a forecast or a trading signal.');
-        expect(section.querySelector('.learn__feedback a[href="/contact/"]')).not.toBeNull();
+        // One feedback prompt closes the page, after the section, not a second one inside it.
+        expect(section.querySelector('.learn__feedback, .markets__feedback')).toBeNull();
+        expect(document.querySelectorAll('main a[href="/contact/"]')).toHaveLength(1);
+        expect(document.querySelector('.markets__feedback').textContent).toMatch(/found a method unclear/);
     });
 
     it('draws a strip of the introduction and the published topics only, with honest position', () => {
