@@ -258,7 +258,14 @@ describe('the correlation section with horizons', () => {
         expect(rows.map((row) => row.dataset.horizon)).toEqual(['13', '26', '52', 'full']);
         expect(rows.map((row) => row.querySelector('[data-label="N"]').textContent)).toEqual(['13', '26', '52', '103']);
         rows.forEach((row) => expect(row.querySelector('[data-label="Changes"]').textContent).toMatch(/\d{4} – \d{1,2} \w{3} \d{4}$/));
-        expect(text('[data-correlation-lead]')).toMatch(/^Over the full sample the correlation of weekly changes was \d\.\d\d \(103 changes, .*\)\. Over the latest 13 weeks, 26 weeks and 52 weeks it was/);
+        const lead = document.querySelector('[data-correlation-lead]');
+        const chosen = Number(lead.dataset.correlationLead);
+        const chosenRow = rows.find((row) => row.dataset.horizon === String(chosen));
+        expect(lead.querySelectorAll('dt').length).toBe(2);
+        expect(text('[data-correlation-lead] div:first-child dt')).toBe('Latest ' + chosen + ' weeks');
+        expect(text('[data-correlation-lead] div:first-child dd')).toBe(chosenRow.querySelector('[data-label="r"]').textContent + ' ' + chosen + ' changes to ' + chosenRow.querySelector('[data-label="Changes"]').textContent.split(' – ')[1]);
+        expect(text('[data-correlation-lead] div:last-child dt')).toBe('Full sample');
+        expect(text('[data-correlation-lead] div:last-child dd')).toMatch(/^\d\.\d\d 103 changes, /);
         expect(document.querySelector('[data-horizon-reading]').dataset.horizonReading).toMatch(/^[a-z-]+$/);
         expect(text('[data-horizon-reading]')).toMatch(/It is not the average of the rolling readings/);
     });

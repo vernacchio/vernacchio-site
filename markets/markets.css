@@ -1746,6 +1746,24 @@ a.quote:hover {
     font-variant-numeric: tabular-nums;
 }
 
+.analysis__stats--lead {
+    gap: 0.75rem 3rem;
+    margin-bottom: 1.25rem;
+}
+
+.analysis__stats--lead dd {
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+
+.analysis__stat-note {
+    display: block;
+    margin-top: 0.15rem;
+    color: #8a847c;
+    font-family: inherit;
+    font-size: 0.78rem;
+}
+
 .analysis__reading {
     max-width: 46rem;
     color: #3f3c39;

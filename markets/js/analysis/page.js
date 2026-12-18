@@ -8,7 +8,8 @@ import { clear, h } from '../ui/dom.js';
 import { formatObservationDate, formatRetrievedAt, formatValue } from '../ui/format.js';
 import { renderMath } from '../ui/math.js';
 import { pairFromMatrix, prepareComparison, prepareCorrelation, toCsv } from './prepare.js';
-import { deskQuestions, describeComparison, describeHorizons, describeObserved, describeShifts, prepareHorizons, rowReading } from './horizons.js';
+import { horizonCorrelations } from '../analytics/correlation.js';
+import { deskQuestions, describeComparison, describeHorizons, describeObserved, describeShifts, MIN_HORIZON_CHANGES, prepareHorizons, rowReading } from './horizons.js';
 import { renderRegression } from './regression-view.js';
 import { relationshipFor, STATUS } from './relationships.js';
 import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, regressionFor, serializeState, WINDOWS, windowFor } from './state.js';
@@ -410,11 +411,17 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         const horizons = focus.r === null ? null : prepareHorizons(focus, prepared.frequency.id);
         const andList = function (items) { return items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] : items.join(''); };
         if (horizons) {
-            const shownRows = horizons.rows.filter(function (row) { return row.r !== null; });
-            section.appendChild(h('p', { className: 'analysis__lead-reading', dataset: { correlationLead: '' }, text: 'Over the full sample the correlation of ' + prepared.frequency.id
-                + ' changes was ' + formatR(focus.r) + ' (' + focus.n + ' changes, ' + formatObservationDate(focus.firstKey) + ' – ' + formatObservationDate(focus.lastKey) + ').'
-                + (shownRows.length ? ' Over the latest ' + andList(shownRows.map(function (row) { return row.label; })) + ' it was '
-                    + andList(shownRows.map(function (row) { return formatR(row.r); })) + '.' : '') }));
+            // The headline: the latest reading for the chosen rolling window, beside the full sample.
+            const changes = focus.changes;
+            const latest = horizonCorrelations(changes.keys, changes.x, changes.y, changes.firstKey, [windowOption.periods], MIN_HORIZON_CHANGES)[0];
+            const figure = function (label, value, note) {
+                return h('div', null, [h('dt', { text: label }), h('dd', null, [value, ' ', h('span', { className: 'analysis__stat-note', text: note })])]);
+            };
+            section.appendChild(h('dl', { className: 'analysis__stats analysis__stats--lead', dataset: { correlationLead: String(windowOption.periods) } }, [
+                figure('Latest ' + windowOption.periods + ' ' + noun + 's', formatR(latest.r),
+                    latest.r === null ? 'not enough changes' : latest.n + ' changes to ' + formatObservationDate(latest.toKey)),
+                figure('Full sample', formatR(focus.r), focus.n + ' changes, ' + formatObservationDate(focus.firstKey) + ' – ' + formatObservationDate(focus.lastKey))
+            ]));
         }
         const compared = describeComparison(focus.a, focus.b, prepared.frequency);
         section.appendChild(h('div', { className: 'analysis__compared', dataset: { correlationCompared: '' } }, [
