@@ -3,15 +3,15 @@ import { pairChanges } from '../markets/js/analytics/correlation.js';
 import { ols } from '../markets/js/analytics/regression.js';
 import {
     analysisHref, calculationSteps, describeResult, describeYears, fxRegression, MIN_CHANGES_PER_YEAR,
-    mountFxRegressionLab, SERIES, WORKED
+    describeComparison, mountFxRegressionLab, SERIES, specificationById, WORKED
 } from '../markets/js/econometrics/labs/fx-regression.js';
 import { mountLabs, startLearningPage } from '../markets/js/econometrics/page.js';
 import { topicById } from '../markets/js/econometrics/topics.js';
 import { jsonResponse, readProjectFile } from './fixtures.js';
 import { readableText } from './math-text.js';
 
-// Econometrics on the Trading Floor, topic 2 (ROADMAP.md M8): the USD/JPY regression on the US
-// 2-year yield. The worked example is checked against statsmodels; the lab's calculations against
+// Econometrics on the Trading Floor, topic 2 (ROADMAP.md M8): the USD/JPY regression on the US–Japan
+// 2-year yield differential, with the US yield alone as the alternative specification. The worked example is checked against statsmodels; the lab's calculations against
 // the analytics modules it reuses (themselves validated against numpy, scipy and statsmodels).
 const PAGE = readProjectFile('markets/econometrics/fx-regression/index.html');
 const REFERENCE = JSON.parse(readProjectFile('test/fixtures/econometrics/teaching-reference.json')).fxWorked;
@@ -27,8 +27,10 @@ afterEach(() => {
     document.documentElement.innerHTML = '<head></head><body></body>';
 });
 
-// Ten years of business days. The yield follows a seeded random walk; USD/JPY responds to it
-// with a known slope plus its own noise, and the slope changes halfway, so years differ.
+// Ten years of business days. Both yields follow seeded random walks, the Japanese one partly
+// following the US one; USD/JPY responds to the differential with a known slope plus its own noise,
+// and the slope changes halfway, so years differ. usjp2y is the same-date difference in bp, as the
+// API computes it.
 function marketData() {
     let seed = 20261209;
     const random = () => {
@@ -36,21 +38,30 @@ function marketData() {
         return seed / 2147483648 - 0.5;
     };
     const us2y = [];
+    const jp2y = [];
+    const usjp2y = [];
     const usdjpy = [];
     let yieldLevel = 1.5;
+    let japanLevel = 0;
     let price = 110;
     for (let time = Date.parse('2016-12-01T00:00:00Z'); time <= Date.parse(TODAY + 'T00:00:00Z'); time += 86400000) {
         const day = new Date(time).getUTCDay();
         if (day === 0 || day === 6) continue;
         const date = new Date(time).toISOString().slice(0, 10);
         const change = random() * 0.12;
+        const japanChange = 0.5 * change + random() * 0.04;
         yieldLevel += change;
+        japanLevel += japanChange;
         const slope = date < '2022-01-01' ? 0.03 : 0.06;
-        price *= 1 + (slope * change * 100 + random() * 0.8) / 100;
-        us2y.push([date, Number(yieldLevel.toFixed(4))]);
+        price *= 1 + (slope * (change - japanChange) * 100 + random() * 0.8) / 100;
+        const us = Number(yieldLevel.toFixed(4));
+        const jp = Number(japanLevel.toFixed(4));
+        us2y.push([date, us]);
+        jp2y.push([date, jp]);
+        usjp2y.push([date, Number(((us - jp) * 100).toFixed(2))]);
         usdjpy.push([date, Number(price.toFixed(4))]);
     }
-    return { us2y, usdjpy };
+    return { us2y, jp2y, usjp2y, usdjpy };
 }
 
 const DATA = marketData();
@@ -61,7 +72,9 @@ function fetchMock(data = DATA) {
         const parsed = new URL(url);
         const id = parsed.searchParams.get('id');
         const from = parsed.searchParams.get('from');
-        return jsonResponse({ id, source: 'FRED: ' + (id === 'us2y' ? 'DGS2' : 'DEXJPUS'), fetchedAt: '2026-12-09T10:00:00Z', observations: data[id].filter(([date]) => date >= from) });
+        const source = { us2y: 'FRED: DGS2', usdjpy: 'FRED: DEXJPUS', usjp2y: 'FRED: DGS2 − Ministry of Finance, Japan JGB 2Y' }[id];
+        const attribution = id === 'usjp2y' ? 'Created by Vernacch.io based on the Ministry of Finance, Japan website, JGB interest rate, PDL1.0, and FRED.' : undefined;
+        return jsonResponse({ id, source, attribution, fetchedAt: '2026-12-09T10:00:00Z', observations: data[id].filter(([date]) => date >= from) });
     });
 }
 
@@ -92,31 +105,55 @@ describe('the worked example against statsmodels', () => {
 
 describe('the regression for a chosen period and frequency', () => {
     it('is the analytics regression of the pair, restricted to the period', () => {
-        const result = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '5y', frequency: 'weekly', today: TODAY });
+        const result = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), { period: '5y', frequency: 'weekly', today: TODAY });
+        expect(result.spec.id).toBe('differential');
         expect(result.from).toBe('2021-12-09');
         const within = (pairs) => points(pairs).filter((point) => point.date >= '2021-12-09');
-        const direct = pairChanges({ points: within(DATA.us2y), unit: 'percent' }, { points: within(DATA.usdjpy), unit: 'fx-rate' }, 'weekly');
+        const direct = pairChanges({ points: within(DATA.usjp2y), unit: 'basis-points' }, { points: within(DATA.usdjpy), unit: 'fx-rate' }, 'weekly');
         const model = ols(direct.x, direct.y);
         expect(result.model.n).toBe(model.n);
         expect(result.model.slope).toBeCloseTo(model.slope, 12);
         expect(result.model.seSlope).toBeCloseTo(model.seSlope, 12);
         expect(result.keys).toEqual(direct.keys);
-        // x is the yield change in bp, y the USD/JPY return in per cent.
-        expect(SERIES.x.id).toBe('us2y');
+        // x is the change in the differential in bp, y the USD/JPY return in per cent.
+        expect(SERIES.y.id).toBe('usdjpy');
         expect(result.model.slope).toBeGreaterThan(0.03);
     });
 
+    it('distinguishes the two specifications and their units', () => {
+        expect(specificationById('differential')).toMatchObject({ seriesId: 'usjp2y', unit: 'basis-points' });
+        expect(specificationById('us')).toMatchObject({ seriesId: 'us2y', unit: 'percent' });
+        // A yield in per cent and a spread in bp give the same changes in bp.
+        const usOnly = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '5y', frequency: 'weekly', today: TODAY, spec: 'us' });
+        const direct = pairChanges({ points: points(DATA.us2y).filter((p) => p.date >= '2021-12-09'), unit: 'percent' },
+            { points: points(DATA.usdjpy).filter((p) => p.date >= '2021-12-09'), unit: 'fx-rate' }, 'weekly');
+        expect(usOnly.x).toEqual(direct.x);
+    });
+
+    it('shows omitted-variable bias when Japanese yields follow US yields', () => {
+        // The Japanese yield moves with half of each US move, so the US-only slope is about half the
+        // differential slope: beta (1 - Cov/Var) with Cov/Var = 0.5.
+        const options = { period: '10y', frequency: 'weekly', today: TODAY };
+        const differential = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), options);
+        const usOnly = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { ...options, spec: 'us' });
+        expect(usOnly.model.slope).toBeLessThan(0.75 * differential.model.slope);
+        expect(usOnly.model.slope).toBeGreaterThan(0.3 * differential.model.slope);
+        const text = describeComparison(differential, usOnly);
+        expect(text).toContain('The slope on the differential is larger than the slope on the US yield alone.');
+        expect(text).toContain(differential.model.n + ' changes');
+    });
+
     it('gives each year its own slope only with enough changes', () => {
-        const weekly = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '10y', frequency: 'weekly', today: TODAY });
+        const weekly = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), { period: '10y', frequency: 'weekly', today: TODAY });
         weekly.byYear.forEach((entry) => expect(entry.model === null).toBe(entry.n < MIN_CHANGES_PER_YEAR));
         expect(weekly.byYear.filter((entry) => entry.model).length).toBeGreaterThanOrEqual(9);
-        const monthly = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '10y', frequency: 'monthly', today: TODAY });
+        const monthly = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), { period: '10y', frequency: 'monthly', today: TODAY });
         expect(monthly.byYear.every((entry) => entry.model === null)).toBe(true);
         expect(describeYears(monthly)[0]).toMatch(/Too few calendar years have 20 or more monthly changes/);
     });
 
     it('describes the result from its statistics, including an interval that covers zero', () => {
-        const result = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '5y', frequency: 'weekly', today: TODAY });
+        const result = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), { period: '5y', frequency: 'weekly', today: TODAY });
         const text = describeResult(result).join(' ');
         expect(text).toMatch(/^Over these \d+ weekly changes/);
         expect(text).toContain('USD/JPY rose on average');
@@ -134,9 +171,11 @@ describe('the regression for a chosen period and frequency', () => {
         expect(steps).toContain('[0.0134,\\ 0.0837]');
     });
 
-    it('links to the same sample on the Analysis page', () => {
-        const result = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '1y', frequency: 'daily', today: TODAY });
+    it('links to the same sample on the Analysis page only for the US-yield specification', () => {
+        const result = fxRegression(points(DATA.us2y), points(DATA.usdjpy), { period: '1y', frequency: 'daily', today: TODAY, spec: 'us' });
         expect(analysisHref(result)).toBe('/markets/analysis/?s=us2y,usdjpy&p=1y&f=d&t=levels');
+        const differential = fxRegression(points(DATA.usjp2y), points(DATA.usdjpy), { period: '1y', frequency: 'daily', today: TODAY });
+        expect(analysisHref(differential)).toBeNull();
     });
 });
 
@@ -148,21 +187,35 @@ describe('the experiment', () => {
         return { container, result };
     }
 
-    it('loads both series once and shows the weekly five-year regression first', async () => {
+    it('loads each series once and shows the weekly five-year regression on the differential first', async () => {
         const fetchImpl = fetchMock();
         const { container } = await mount({ fetchImpl });
-        expect(fetchImpl).toHaveBeenCalledTimes(2);
-        expect(fetchImpl.mock.calls[0][0]).toContain('https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/series?id=us2y&from=2016-12-09&to=2026-12-09');
+        expect(fetchImpl).toHaveBeenCalledTimes(3);
+        expect(fetchImpl.mock.calls.map(([url]) => new URL(url).searchParams.get('id'))).toEqual(['usjp2y', 'us2y', 'usdjpy']);
+        expect(fetchImpl.mock.calls[0][0]).toContain('https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/series?id=usjp2y&from=2016-12-09&to=2026-12-09');
+        expect(container.querySelector('[data-choice="differential"]').getAttribute('aria-pressed')).toBe('true');
         expect(container.querySelector('.lab__fallback')).toBeNull();
         expect(container.querySelector('[data-fx-status]')).toBeNull();
         expect(container.querySelector('[data-choice="5y"]').getAttribute('aria-pressed')).toBe('true');
         expect(container.querySelector('[data-choice="weekly"]').getAttribute('aria-pressed')).toBe('true');
         expect(container.querySelector('[data-fx-scatter] svg').getAttribute('aria-label')).toMatch(/^Scatter plot of \d+ weekly USD\/JPY returns/);
         expect(container.querySelectorAll('[data-fx-scatter] .lab__point--market').length).toBeGreaterThan(250);
-        expect(container.querySelector('[data-fx-source]').textContent).toContain('FRED: DGS2 and FRED: DEXJPUS');
-        expect(container.querySelector('[data-fx-analysis]').getAttribute('href')).toBe('/markets/analysis/?s=us2y,usdjpy&p=5y&f=w&t=levels');
-        expect(container.textContent).toContain('Japanese yields are not in this regression');
+        expect(container.querySelector('[data-fx-title]').textContent).toContain('the US–Japan 2-year yield differential');
+        expect(container.querySelector('[data-fx-source]').textContent).toContain('Ministry of Finance, Japan (JGB 2-year yield)');
+        expect(container.querySelector('[data-fx-attribution]').textContent).toMatch(/^Created by Vernacch\.io based on the Ministry of Finance, Japan website.*PDL1\.0/);
+        expect(container.querySelector('[data-fx-analysis]')).toBeNull();
+        expect(container.querySelector('[data-fx-comparison]').textContent).toContain('on the US yield alone it is');
         expect(container.textContent).not.toMatch(/\\\(|\\\)|\\\[/);
+    });
+
+    it('switches to the US-yield specification and labels it', async () => {
+        const { container } = await mount();
+        container.querySelector('[data-choice="us"]').click();
+        expect(container.querySelector('[data-choice="us"]').getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[data-fx-title]').textContent).toContain('the US 2-year yield alone');
+        expect(container.querySelector('[data-fx-spec-note]').textContent).toContain('leaves Japanese yields out');
+        expect(container.querySelector('[data-fx-analysis]').getAttribute('href')).toBe('/markets/analysis/?s=us2y,usdjpy&p=5y&f=w&t=levels');
+        expect(container.querySelector('[data-lab-announcer]').textContent).toMatch(/^US 2-year yield only/);
     });
 
     it('recomputes when the period or frequency changes', async () => {
@@ -174,7 +227,7 @@ describe('the experiment', () => {
         container.querySelector('[data-choice="daily"]').click();
         expect(n()).toBeGreaterThan(2400);
         expect(container.querySelector('[data-choice="daily"]').getAttribute('aria-pressed')).toBe('true');
-        expect(container.querySelector('[data-lab-announcer]').textContent).toMatch(/^10Y, daily: slope/);
+        expect(container.querySelector('[data-lab-announcer]').textContent).toMatch(/^US–Japan differential, 10Y, daily: slope/);
         container.querySelector('[data-choice="monthly"]').click();
         expect(container.querySelector('[data-fx-years] svg')).toBeNull();
         expect(container.querySelector('[data-fx-years-reading]').textContent).toMatch(/Too few calendar years/);
@@ -226,12 +279,21 @@ describe('Topic 2 page', () => {
         expect(PAGE).toContain('content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data"');
     });
 
-    it('never implies a yield differential is measured (P-009)', () => {
+    it('explains the differential, names both specifications and cites the Japanese data (PDL 1.0)', () => {
         const doc = load(PAGE);
         const text = doc.querySelector('main').textContent.replace(/\s+/g, ' ');
-        expect(text).toContain('This site does not yet have a Japanese 2-year yield');
-        expect(text).toContain('regresses USD/JPY on the US yield alone');
-        expect(text).not.toMatch(/regress(es|ion)[^.]* on the (yield )?differential/i);
+        expect(doc.querySelector('h1').textContent).toBe(topicById('fx-regression').title);
+        expect(doc.getElementById('question-title').textContent).toBe(topicById('fx-regression').question);
+        expect(text).toContain('covered interest parity');
+        expect(text).toContain('uncovered interest parity');
+        expect(text).toContain('yield curve control');
+        expect(text).toContain('omitted-variable bias');
+        expect(text).toContain('US 2-year yield alone');
+        expect(text).not.toContain('does not yet have a Japanese');
+        const source = doc.querySelector('#further .lesson__source');
+        expect(source.textContent).toContain('Ministry of Finance, Japan');
+        expect(source.querySelector('a[href="https://www.digital.go.jp/en/resources/open_data/public_data_license_v1.0"]')).not.toBeNull();
+        expect(source.textContent.replace(/\s+/g, ' ')).toContain('created by Vernacch.io');
     });
 
     it('labels the worked data as constructed and prints the reference figures', () => {

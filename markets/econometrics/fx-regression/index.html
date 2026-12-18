@@ -4,9 +4,9 @@
     <meta charset="UTF-8" />
     <script src="/markets/js/econometrics/entry.js" data-topic="fx-regression"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Regression on market data: how far USD/JPY has tended to move when the US 2-year Treasury yield changes, what the slope, its standard error and R² mean, and why the result is neither causal nor a forecast." />
+    <meta name="description" content="Regression on market data: how far USD/JPY has tended to move when the US–Japan 2-year yield differential changes, what the slope, its standard error and R² mean, and why the result is neither causal nor a forecast." />
     <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
-    <title>Regression on market data: US yields and USD/JPY – Econometrics on the Trading Floor – Vernacch.io Markets</title>
+    <title>Regression on market data: rate differentials and USD/JPY – Econometrics on the Trading Floor – Vernacch.io Markets</title>
     <link rel="stylesheet" href="/css/styles.css" />
     <link rel="stylesheet" href="/lib/katex/katex.min.css" />
     <link rel="stylesheet" href="/markets/markets.css" />
@@ -55,11 +55,12 @@
 
         <header class="lesson__header">
             <p class="markets__eyebrow">Topic 2 · Core econometrics</p>
-            <h1>Regression on market data: US yields and USD/JPY</h1>
+            <h1>Regression on market data: rate differentials and USD/JPY</h1>
             <p class="lesson__lead">
                 The same straight line as in Topic 1, now fitted to real markets: how far the dollar has tended to move against
-                the yen when US two-year yields change. Along the way: how sure we can be of a slope, how large it is in
-                practice, and why a good fit is neither a cause nor a forecast.
+                the yen when the gap between US and Japanese two-year yields changes. Along the way: why the gap matters more than
+                either yield alone, how sure we can be of a slope, how large it is in practice, and why a good fit is neither a
+                cause nor a forecast.
             </p>
             <nav class="lesson__contents" aria-label="In this topic">
                 <ol>
@@ -79,15 +80,15 @@
 
         <section class="lesson__section" id="question" aria-labelledby="question-title">
             <p class="lesson__step">The question</p>
-            <h2 id="question-title">When US two-year yields rise, how far has USD/JPY tended to move?</h2>
+            <h2 id="question-title">When the gap between US and Japanese two-year yields widens, how far has USD/JPY tended to move?</h2>
             <p>
                 USD/JPY is the number of Japanese yen one US dollar buys. When it rises, the dollar has strengthened against
-                the yen. Traders often say the pair “trades off US rates”: when US yields jump on a strong jobs report, USD/JPY
+                the yen. Traders say the pair “trades off rate differentials”: when US yields jump relative to Japanese ones, USD/JPY
                 tends to jump with them. Is that true in the data, and if so, by how much?
             </p>
             <p>
                 A regression turns the question into a number: the average move in USD/JPY, in per cent, for each basis point
-                (one hundredth of a percentage point) that the US 2-year Treasury yield moves.
+                (one hundredth of a percentage point) by which the US–Japan 2-year yield differential changes.
             </p>
         </section>
 
@@ -95,28 +96,43 @@
             <p class="lesson__step">The market application</p>
             <h2 id="desk-title">On the FX desk</h2>
             <p>
-                FX traders and strategists watch the link between currencies and interest rates closely. The economic idea is
-                simple. If US interest rates are expected to stay higher than Japanese ones, holding dollars earns more than
-                holding yen. News that raises expected US rates makes dollar assets more attractive, investors buy dollars, and
-                the dollar tends to rise against the yen. That is an established way of thinking about the pair, not a law:
-                other forces, below, often dominate.
+                <strong>Why the gap, not one yield.</strong> A currency pair is a relative price, so what matters is the return on
+                holding one currency <em>relative to</em> the other. An investor choosing between dollar and yen deposits compares
+                the two interest rates. The 2-year differential, \(i^{\text{US}}_t - i^{\text{JP}}_t\), summarises that comparison
+                for the next two years.
             </p>
             <p>
-                The <strong>2-year</strong> yield is used because it is the Treasury yield most sensitive to where the Federal
-                Reserve is expected to set its policy rate over the next couple of years. Longer yields such as the 10-year
-                also reflect inflation, growth and the extra return investors demand for lending for longer.
+                <strong>What is firmly established.</strong> The gap sets the cost of hedging and the forward price of the
+                currency. Borrowing yen to hold dollars earns the differential (the <em>carry</em>). Locking in a future exchange
+                rate with a forward contract removes that gain: the forward rate sits below today’s rate by almost exactly the
+                interest-rate gap. That relationship, <em>covered interest parity</em>, follows from no-arbitrage and holds
+                closely in normal markets.
             </p>
             <p>
-                Strictly, the currency should respond to the <em>gap</em> between US and Japanese rates, the differential
-                \(i^{\text{US}}_t - i^{\text{JP}}_t\). <strong>This site does not yet have a Japanese 2-year yield</strong>: FRED does not
-                publish one, and other free sources have still to be checked for whether their data may be shown here. So this topic regresses USD/JPY on the US
-                yield alone, and treats the missing Japanese side as one of its main limitations. For most of the decade to
-                2024 the Bank of Japan held short-term Japanese yields close to zero, which made the US yield a reasonable
-                stand-in for the gap; since the Bank of Japan began raising its policy rate in 2024 that is less true.
+                <strong>What is a tendency, not a law.</strong> When news widens the expected gap, for example a strong US jobs
+                report that pushes out expected Federal Reserve rate cuts, dollar assets become more attractive and the dollar tends
+                to rise against the yen at once. Textbook <em>uncovered interest parity</em> adds that the higher-yielding currency
+                should then be expected to weaken over time by the size of the gap; in practice it often does not, which is why
+                carry trades have tended to pay over long periods, punctuated by sharp losses. This topic measures only the
+                same-week relationship between changes in the gap and changes in the currency.
             </p>
             <p>
-                A desk uses the answer as a <em>sensitivity</em>: a rough guide to how a USD/JPY position is likely to react when
-                US rates reprice, and a way to notice when the pair stops behaving as it usually does.
+                <strong>Monetary policy divergence.</strong> The differential moves most when the two central banks move apart.
+                The Bank of Japan kept its policy rate negative from 2016 to March 2024 and held government bond yields down under
+                <em>yield curve control</em>, so Japanese 2-year yields barely moved and the differential followed US yields. In
+                2022 the Federal Reserve raised rates rapidly while the Bank of Japan stayed put; the gap widened sharply and USD/JPY
+                rose from about 115 to about 150. Since 2024 the Bank of Japan has raised its policy rate and the Federal Reserve has
+                cut, so Japanese yields now move too, and the US yield alone describes the gap less well.
+            </p>
+            <p>
+                The <strong>2-year</strong> tenor is used because it is most sensitive to where each central bank is expected to set
+                policy over the next couple of years. Longer yields also reflect inflation, growth and term premia.
+            </p>
+            <p>
+                <strong>The data.</strong> US yields come from FRED (DGS2), Japanese yields from the Ministry of Finance, Japan,
+                which publishes constant-maturity JGB yields from the 3 p.m. Tokyo close. Both are 2-year yields on the same
+                semiannual basis, so they can be subtracted. The differential is computed only on dates when both markets
+                published a yield.
             </p>
         </section>
 
@@ -127,11 +143,11 @@
                 Topic 1 fitted a line through ten days of ice-cream sales. The method here is identical; three things change.
             </p>
             <ul>
-                <li><strong>Changes, not levels.</strong> We do not plot USD/JPY against the level of the yield. Both wander over
-                    time, and two wandering series can look closely related when they are not. Instead each point is one
-                    period: the change in the yield over that week (in basis points) against the return on USD/JPY over the
-                    same week (in per cent).</li>
-                <li><strong>Many more points, much more noise.</strong> Five years of weekly data give about 260 points, and a
+                <li><strong>Changes, not levels.</strong> We do not plot USD/JPY against the level of the differential. Both wander
+                    over time, and two wandering series can look closely related when they are not. Instead each point is one
+                    period: the change in the differential over that week (in basis points) against the return on USD/JPY over
+                    the same week (in per cent).</li>
+                <li><strong>Many more points, much more noise.</strong> Five years of weekly data give about 250 points, and a
                     hundred things move a currency in any week. The cloud is wide, and the line explains only part of it.</li>
                 <li><strong>Uncertainty matters.</strong> A different five years would give a different slope. The question is
                     no longer only “what is the slope?” but “how precisely do the data pin it down?”. That is the job of the
@@ -143,9 +159,10 @@
             <p class="lesson__step">The experiment</p>
             <h2 id="experiment-title">The slope on real data</h2>
             <p class="lesson__narrow">
-                The chart shows real USD/JPY returns against changes in the US 2-year yield, from FRED, with the least-squares
-                line. Change the period and the frequency and watch the slope, its interval and \(R^2\). The lower chart
-                estimates the same slope separately within each calendar year.
+                The chart shows real USD/JPY returns against changes in the US–Japan 2-year differential, with the least-squares
+                line. Change the period and the frequency and watch the slope, its interval and \(R^2\). Switch the explanatory
+                variable to the US 2-year yield alone to see what leaving Japan out does. The lower chart estimates the slope
+                separately within each calendar year.
             </p>
             <div class="lab" data-lab="fx-regression" id="lab-fx-regression">
                 <p class="lab__fallback">This experiment needs JavaScript and the site’s market-data service. The calculation it shows is worked by hand below.</p>
@@ -153,11 +170,13 @@
             <div class="lesson__narrow">
                 <p><strong>Things to try.</strong></p>
                 <ul>
+                    <li>Compare the two explanatory variables over 10Y, then over 1Y. While Japanese yields were pinned near zero,
+                        the two specifications nearly coincide; once Japanese yields move, they can differ.</li>
                     <li>Compare 1Y with 10Y. The longer sample has more points, so its interval is narrower; but it also mixes
-                        more market regimes into one slope.</li>
-                    <li>Switch from weekly to daily. The slope and \(R^2\) usually fall. Daily exchange rates are fixed at noon in
-                        New York while Treasury yields are taken at the close, so some of each day’s yield move lands in the next
-                        day’s exchange rate. Weekly data reduce that mismatch.</li>
+                        more policy regimes into one slope.</li>
+                    <li>Switch from weekly to daily. The slope and \(R^2\) usually fall. Japanese yields are taken at the Tokyo close,
+                        US yields at the New York close and the exchange rate at noon in New York, so some of each day’s move lands
+                        in the next day’s data. Weekly data reduce that mismatch.</li>
                     <li>Switch to monthly. There are far fewer points, so the interval widens and no single year has enough
                         months for its own slope.</li>
                     <li>Look at the year-by-year chart. If the relationship were a fixed law, every year’s slope would sit close to
@@ -175,19 +194,21 @@
                 <ul class="equation__where">
                     <li>\(y_t = 100\,(P_t / P_{t-1} - 1)\): the return on USD/JPY in period \(t\), in per cent, where \(P_t\) is
                         USD/JPY at the end of the period;</li>
-                    <li>\(x_t = \Delta i_t = (i_t - i_{t-1}) \times 100\): the change in the US 2-year yield \(i_t\) (in per cent),
-                        in basis points;</li>
-                    <li>\(\alpha\): the intercept, the average return in a period when the yield does not change;</li>
-                    <li>\(\beta\): the slope, the average return per basis point of yield change;</li>
-                    <li>\(\varepsilon_t\): the error, everything else that moved USD/JPY in period \(t\), including Japanese
-                        rates;</li>
-                    <li>\(N\): the number of periods, after both series are aligned on common dates.</li>
+                    <li>\(x_t\): the change in the 2-year differential in period \(t\), in basis points (below);</li>
+                    <li>\(\alpha\): the intercept, the average return in a period when the differential does not change;</li>
+                    <li>\(\beta\): the slope, the average return per basis point of change in the differential;</li>
+                    <li>\(\varepsilon_t\): the error, everything else that moved USD/JPY in period \(t\);</li>
+                    <li>\(N\): the number of periods, after the series are aligned on common dates.</li>
                 </ul>
             </div>
-            <p>
-                The model an FX economist would prefer puts the change in the differential, \(\Delta(i^{\text{US}}_t -
-                i^{\text{JP}}_t)\), in place of \(x_t\). Without Japanese yields, \(\varepsilon_t\) contains their changes too.
-            </p>
+            <p>The change in the differential is the US change minus the Japanese change:</p>
+            <div class="equation">
+                \[ x_t = \Delta\big(i^{\text{US}}_t - i^{\text{JP}}_t\big) \]
+                \[ \phantom{x_t} = \Delta i^{\text{US}}_t - \Delta i^{\text{JP}}_t \]
+                <p class="equation__where-lead">where \(i^{\text{US}}_t\) and \(i^{\text{JP}}_t\) are the US and Japanese 2-year
+                    yields in per cent, and \(\Delta i_t = (i_t - i_{t-1}) \times 100\) is a yield’s change in basis points. A
+                    rise in US yields and an equal rise in Japanese yields leave \(x_t\) unchanged.</p>
+            </div>
             <p>The estimates are the least-squares formulas from Topic 1:</p>
             <div class="equation">
                 \[ \hat{\beta} = \frac{S_{xy}}{S_{xx}}, \qquad \hat{\alpha} = \bar{y} - \hat{\beta} \bar{x} \]
@@ -211,7 +232,7 @@
             <div class="equation">
                 \[ t = \frac{\hat{\beta}}{\SE(\hat{\beta})}, \qquad \hat{\beta} \pm t^{*} \SE(\hat{\beta}) \]
                 <p class="equation__where-lead">where \(t^{*}\) is the 97.5th percentile of the \(t\) distribution with
-                    \(N - 2\) degrees of freedom (about 2.78 with 4, about 1.97 with 258). The \(p\)-value is the probability of a
+                    \(N - 2\) degrees of freedom (about 2.78 with 4, about 1.97 with 250). The \(p\)-value is the probability of a
                     \(t\) at least this far from zero if the true slope were zero, \(H_0\colon \beta = 0\), and the assumptions
                     held.</p>
             </div>
@@ -223,6 +244,18 @@
                     \bar{y})^2\). \(R^2 = 1 - \RSS / \TSS\), with \(\TSS = S_{yy}\), is the share of the variation in returns that
                     the line accounts for, as in Topic 1.</p>
             </div>
+            <details class="lesson__details">
+                <summary>What happens if Japanese yields are left out</summary>
+                <p>Suppose the differential model is right, with errors unrelated to either yield, but we regress USD/JPY on the US
+                    change \(\Delta i^{\text{US}}_t\) alone. Then \(-\beta\,\Delta i^{\text{JP}}_t\) joins the error term, and in a
+                    large sample the slope on the US yield settles near</p>
+                \[ \beta \left( 1 - \frac{\Cov(\Delta i^{\text{US}}_t, \Delta i^{\text{JP}}_t)}{\Var(\Delta i^{\text{US}}_t)} \right) \]
+                <p>The fraction is the slope of a regression of Japanese yield changes on US yield changes. If Japanese yields did
+                    not move, or moved independently of US yields, it is zero and the two specifications agree on average. If
+                    Japanese yields tend to rise when US yields rise, it is positive and the US-only slope understates \(\beta\): part
+                    of each US move is cancelled in the gap. This is <em>omitted-variable bias</em>, and the experiment lets you see
+                    it on real data.</p>
+            </details>
             <details class="lesson__details">
                 <summary>Why the standard error formula takes this form</summary>
                 <p>\(\hat{\beta}\) can be written as a weighted sum of the errors:
@@ -246,7 +279,7 @@
             </p>
             <div class="analysis__table-wrap lesson__table">
                 <table class="analysis__table" data-worked-fx>
-                    <caption class="visually-hidden">Six constructed weeks of US 2-year yield changes and USD/JPY returns, with the regression calculation</caption>
+                    <caption class="visually-hidden">Six constructed weeks of changes in the 2-year differential and USD/JPY returns, with the regression calculation</caption>
                     <thead>
                         <tr><th scope="col">Week \(t\)</th><th scope="col" class="num">\(x_t\) (bp)</th><th scope="col" class="num">\(y_t\) (%)</th><th scope="col" class="num">\(x_t^2\)</th><th scope="col" class="num">\(x_t y_t\)</th><th scope="col" class="num">\(\hat{y}_t\)</th><th scope="col" class="num">\(e_t\)</th><th scope="col" class="num">\(e_t^2\)</th></tr>
                     </thead>
@@ -266,7 +299,7 @@
                 <li><strong>Sums.</strong> With zero averages, \(S_{xx} = \sum_t x_t^2 = 280\) and \(S_{xy} = \sum_t x_t y_t = 13.6\).
                     For \(R^2\) we also need \(S_{yy} = \sum_t y_t^2 = 0.84\).</li>
                 <li><strong>Slope.</strong> \(\hat{\beta} = 13.6 / 280 = 0.04857\)% per bp: in these six weeks, USD/JPY rose on
-                    average about 0.05% for each basis point the yield rose.</li>
+                    average about 0.05% for each basis point the differential widened.</li>
                 <li><strong>Intercept.</strong> \(\hat{\alpha} = 0 - 0.04857 \times 0 = 0\).</li>
                 <li><strong>Residuals.</strong> \(\hat{y}_t = 0.04857\, x_t\). Week 2: \(\hat{y}_2 = 0.04857 \times (-6) = -0.291\),
                     so \(e_2 = -0.1 - (-0.291) = 0.191\). \(\RSS = \sum_t e_t^2 = 0.1794\) (the rounded column adds to 0.1795).</li>
@@ -279,14 +312,14 @@
                 <li><strong>Interval.</strong> \(t^{*} = 2.776\), so \(0.04857 \pm 2.776 \times 0.01266 = 0.04857 \pm 0.03514\):
                     from 0.0134 to 0.0837. Six weeks are consistent with a slope anywhere from under a third of the estimate to
                     about 1.7 times it.</li>
-                <li><strong>Size and fit.</strong> \(s_x = \sqrt{280 / 5} = 7.48\) bp, so a typical yield move goes with
+                <li><strong>Size and fit.</strong> \(s_x = \sqrt{280 / 5} = 7.48\) bp, so a typical move in the differential goes with
                     \(\hat{\beta}\, s_x = 0.363\)%, against a typical return of \(s_y = \sqrt{0.84 / 5} = 0.410\)%.
                     \(R^2 = 1 - 0.1794 / 0.84 = 0.786\).</li>
             </ol>
             <p>
-                In a spreadsheet, with the two columns named <code>yieldchange</code> and <code>usdjpy</code>,
-                <code>=SLOPE(usdjpy, yieldchange)</code> gives the slope, <code>=RSQ(usdjpy, yieldchange)</code> gives \(R^2\),
-                and <code>=INDEX(LINEST(usdjpy, yieldchange, TRUE, TRUE), 2, 1)</code> gives the standard error of the slope.
+                In a spreadsheet, with the two columns named <code>gapchange</code> and <code>usdjpy</code>,
+                <code>=SLOPE(usdjpy, gapchange)</code> gives the slope, <code>=RSQ(usdjpy, gapchange)</code> gives \(R^2\),
+                and <code>=INDEX(LINEST(usdjpy, gapchange, TRUE, TRUE), 2, 1)</code> gives the standard error of the slope.
                 <code>=T.INV.2T(0.05, 4)</code> gives \(t^{*}\).
             </p>
         </section>
@@ -296,7 +329,7 @@
             <h2 id="reading-title">Reading the result</h2>
             <p>
                 <strong>The slope</strong> is an average association in the sample: in the periods studied, USD/JPY moved by
-                about \(\hat{\beta}\) per cent for each basis point the 2-year yield moved, on average. Individual weeks scatter
+                about \(\hat{\beta}\) per cent for each basis point the differential moved, on average. Individual weeks scatter
                 widely around it.
             </p>
             <p>
@@ -306,15 +339,22 @@
                 says the slope is unlikely to be zero, not that it is large, stable or causal.
             </p>
             <p>
-                <strong>The economic size</strong> answers the trader’s question. If a typical weekly move in the 2-year yield
-                goes with a USD/JPY move of, say, half a per cent, against a typical weekly USD/JPY move of a little over one per
-                cent, US rates matter but leave most of the movement to other forces. A slope can be highly significant and
-                economically small, especially in long daily samples.
+                <strong>The economic size</strong> answers the trader’s question. If a typical weekly move in the differential goes
+                with a USD/JPY move of, say, half a per cent, against a typical weekly USD/JPY move of a little over one per cent,
+                rates matter but leave most of the movement to other forces. A slope can be highly significant and economically
+                small, especially in long daily samples.
+            </p>
+            <p>
+                <strong>The two specifications.</strong> The differential is the economically appropriate variable. The US-only
+                regression answers a narrower question, how USD/JPY has moved with US yields whatever Japanese yields did, and its
+                slope mixes the response to the gap with how Japanese yields happened to move at the same time. When the two slopes
+                are close, Japanese yields contributed little to the gap’s moves in that sample; when they differ, the omitted
+                Japanese side mattered.
             </p>
             <p>
                 <strong>\(R^2\)</strong> on weekly FX returns is usually modest: values from 0.1 to 0.3 are typical even for
-                relationships desks rely on. A low \(R^2\) does not make the slope useless; it says the yield is one influence
-                among many.
+                relationships desks rely on. A low \(R^2\) does not make the slope useless; it says the differential is one
+                influence among many.
             </p>
         </section>
 
@@ -322,30 +362,29 @@
             <p class="lesson__step">The limitations</p>
             <h2 id="limits-title">What this regression does not tell you</h2>
             <ul>
-                <li><strong>A variable is missing: Japanese yields.</strong> If Japanese yields tend to rise when US yields rise,
-                    part of each US move is offset in the differential, and the slope on US yields alone understates the
-                    response to the differential. If the two move independently, the slope is less affected but noisier. Without
-                    Japanese data we cannot tell which, so this is an <em>omitted variable</em> whose effect on the slope is
-                    unknown here.</li>
-                <li><strong>It is not causal.</strong> US yields and USD/JPY respond to the same news, such as US inflation and jobs
-                    data and changing expectations for the Federal Reserve. In a sell-off in risky assets, investors often buy both
-                    Treasuries and yen at once, so yields fall and USD/JPY falls together. That common reaction is not the
+                <li><strong>It is not causal.</strong> Yields and USD/JPY respond to the same news: US inflation and jobs data,
+                    central-bank meetings, changes in expected policy. In a sell-off in risky assets, investors often buy
+                    Treasuries and yen at once, so US yields fall and USD/JPY falls together. That common reaction is not the
                     rate-differential mechanism, but it raises the slope all the same.</li>
-                <li><strong>Other forces are large.</strong> Bank of Japan policy, Japan’s Ministry of Finance buying yen to support
-                    it (it intervened in 2022 and 2024), positioning in yen carry trades and their sharp unwinding, capital flows,
-                    and energy prices (Japan imports most of its energy) all move the pair.</li>
+                <li><strong>The 2-year differential is not the whole of policy expectations.</strong> Government bond yields also
+                    carry term premia and supply effects. While the Bank of Japan bought JGBs heavily and capped yields, Japanese
+                    yields said less about expected Japanese policy than market prices normally do.</li>
+                <li><strong>Other forces are large.</strong> Japan’s Ministry of Finance buying yen to support it (it intervened in
+                    2022 and 2024), positioning in yen carry trades and their sharp unwinding, capital flows, risk appetite and
+                    energy prices (Japan imports most of its energy) all move the pair.</li>
                 <li><strong>It is not a forecast.</strong> The regression relates moves in the <em>same</em> period. To use it you
-                    must already know how the yield moved. It describes the past sample, not the next one, and a slope that fitted
-                    well in the past is not a trading signal.</li>
+                    must already know how the differential moved. It describes the past sample, not the next one, and a slope that
+                    fitted well in the past is not a trading signal.</li>
                 <li><strong>The relationship changes.</strong> The year-by-year slopes in the experiment differ. Some of that is
-                    noise from small samples; some is a genuine change in what drives the pair. A single full-sample slope hides
-                    both.</li>
+                    noise from small samples; some is a genuine change in what drives the pair, such as the end of yield curve
+                    control. A single full-sample slope hides both.</li>
                 <li><strong>The standard error is approximate.</strong> It assumes independent errors with a constant variance.
                     Currency returns have quiet and turbulent spells and occasional extreme weeks, so the true uncertainty is
                     usually larger than the interval suggests. The Analysis page’s note on
                     <a href="/markets/analysis/#learn-assumptions">the assumptions</a> explains the checks.</li>
-                <li><strong>Timing differs.</strong> FRED’s exchange rates are noon New York buying rates, published weekly, while
-                    Treasury yields are end-of-day. Weekly data reduce the mismatch but do not remove it.</li>
+                <li><strong>Timing differs.</strong> The Japanese yield is from the Tokyo close, the US yield from the New York
+                    close about 15 hours later, and the exchange rate from noon in New York. Weekly data reduce the mismatch but
+                    do not remove it.</li>
             </ul>
         </section>
 
@@ -353,24 +392,24 @@
             <p class="lesson__step">The professional application</p>
             <h2 id="markets-application-title">How desks build on it</h2>
             <ul>
-                <li><strong>The right explanatory variable.</strong> Desks regress on the change in the 2-year differential, and
-                    often on several tenors or on market-implied policy rates, so the model reflects both central banks.</li>
+                <li><strong>Expected policy, directly.</strong> Desks often replace government yields with rates implied by
+                    overnight index swaps or futures, which measure expected policy rates more cleanly, and look at several tenors
+                    of the differential at once.</li>
                 <li><strong>More than one driver.</strong> Multiple regression adds measures of risk appetite or of energy prices,
-                    so the yield’s slope is estimated holding them fixed.</li>
+                    so the differential’s slope is estimated holding them fixed.</li>
                 <li><strong>Rolling estimates.</strong> The slope is re-estimated over a moving window, often 3 to 12 months, and
                     watched over time: a pair that stops responding to rates is itself information.</li>
                 <li><strong>Robust standard errors.</strong> Standard errors that allow for changing volatility and for
                     correlation between periods (for example Newey–West) replace the simple formula.</li>
-                <li><strong>Scenarios, not predictions.</strong> “If the 2-year reprices 15 bp after the payrolls report, the
-                    historical sensitivity suggests USD/JPY of roughly \(15 \hat{\beta}\) per cent” is a rough guide for sizing
-                    risk, used alongside judgement about what else is changing.</li>
+                <li><strong>Scenarios, not predictions.</strong> “If the 2-year gap narrows 15 bp after a Bank of Japan meeting,
+                    the historical sensitivity suggests a USD/JPY move of roughly \(15 \hat{\beta}\) per cent” is a rough guide for
+                    sizing risk, used alongside judgement about what else is changing.</li>
             </ul>
             <p>
-                Try it on the Analysis page:
+                The Analysis page does not offer the differential yet. It can run the US-yield version with full diagnostics and
+                the data to download:
                 <a href="/markets/analysis/?s=us2y,usdjpy&amp;p=5y&amp;f=w&amp;t=levels">USD/JPY on the US 2-year yield, weekly,
-                five years</a>, with the regression’s full diagnostics and the data to download; or compare a tenor that reflects
-                policy expectations less directly:
-                <a href="/markets/analysis/?s=us10y,usdjpy&amp;p=5y&amp;f=w&amp;t=levels">USD/JPY on the US 10-year yield</a>.
+                five years</a>.
             </p>
         </section>
 
@@ -388,6 +427,13 @@
                 <li>Why regressing <em>levels</em> of two wandering series misleads, and why this topic uses changes:
                     <a href="/markets/analysis/#learn-spurious">spurious regression</a>.</li>
             </ul>
+            <p class="lesson__source">
+                Japanese yields: Ministry of Finance, Japan website, JGB interest rate
+                (<a href="https://www.mof.go.jp/english/policy/jgbs/reference/interest_rate/index.htm">mof.go.jp</a>),
+                used under the <a href="https://www.digital.go.jp/en/resources/open_data/public_data_license_v1.0">Public Data
+                License 1.0</a>. The US–Japan differential is created by Vernacch.io from those yields and FRED’s US 2-year
+                yield (DGS2).
+            </p>
         </section>
 
         <nav class="pager" data-pager aria-label="Topics">

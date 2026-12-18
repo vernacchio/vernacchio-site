@@ -99,6 +99,8 @@ export class SeriesClient {
         return {
             id: id,
             source: typeof payload.source === 'string' ? payload.source : null,
+            // The citation a provider's licence requires, when it requires one (MoF data: PDL 1.0, D-037).
+            attribution: typeof payload.attribution === 'string' ? payload.attribution : null,
             fetchedAt: typeof payload.fetchedAt === 'string' ? payload.fetchedAt : null,
             from: typeof payload.from === 'string' ? payload.from : from,
             to: typeof payload.to === 'string' ? payload.to : to,

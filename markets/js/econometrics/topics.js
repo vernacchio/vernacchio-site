@@ -37,8 +37,8 @@ export const TOPICS = Object.freeze([
         id: 'fx-regression',
         number: 2,
         phase: 1,
-        title: 'Regression on market data: US yields and USD/JPY',
-        question: 'When US two-year yields rise, how far has USD/JPY tended to move?',
+        title: 'Regression on market data: rate differentials and USD/JPY',
+        question: 'When the gap between US and Japanese two-year yields widens, how far has USD/JPY tended to move?',
         path: '/markets/econometrics/fx-regression/'
     })
 ]);

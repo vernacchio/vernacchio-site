@@ -39,6 +39,16 @@ describe('series client', () => {
         expect(new URL(fetchImpl.mock.calls[1][0]).search).toBe('?id=us10y&from=2026-01-01');
     });
 
+    it('passes on the source citation an indicator carries, and null when it has none', async () => {
+        const fetchImpl = vi.fn(async (url) => {
+            const id = new URL(url).searchParams.get('id');
+            return jsonResponse({ id, source: 'x', fetchedAt: '2026-12-09T10:00:00Z', observations: [['2026-12-08', 1]], ...(id === 'jp2y' ? { attribution: 'Source: Ministry of Finance, Japan website' } : {}) });
+        });
+        const client = new SeriesClient({ endpoint: seriesEndpointFor(ENDPOINT), fetchImpl });
+        expect((await client.fetchSeries('jp2y', { from: '2026-12-01' })).attribution).toBe('Source: Ministry of Finance, Japan website');
+        expect((await client.fetchSeries('us10y', { from: '2026-12-01' })).attribution).toBeNull();
+    });
+
     it('shifts dates by calendar months and years, clamping the day', () => {
         expect(shiftDate('2026-03-31', { months: 1 })).toBe('2026-02-28');
         expect(shiftDate('2026-01-15', { months: 1 })).toBe('2025-12-15');
