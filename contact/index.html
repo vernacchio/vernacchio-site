@@ -11,7 +11,10 @@
     <meta name="turnstile-site-key" content="0x4AAAAAAGoAQv_EDe-xwng3" />
     <title>Feedback – Vernacch.io</title>
     <link rel="stylesheet" href="/css/styles.css" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body class="contact-page">
@@ -32,7 +35,13 @@
                     <li class="navbar__item">
                         <a href="/contact/" class="navbar__links" aria-current="page">Feedback</a>
                     </li>
+                    <li class="navbar__btn mobile">
+                        <a href="/#signup" class="button">Sign Up</a>
+                    </li>
                 </ul>
+                <div class="navbar__btn desktop">
+                    <a href="/#signup" class="button">Sign Up</a>
+                </div>
                 <button
                     class="navbar__toggle"
                     id="mobile-menu"

@@ -53,6 +53,26 @@ body {
     outline-offset: 4px;
 }
 
+/* The logo grows slightly on hover and keyboard focus. A transform does not take part in
+   layout, so the menu, the Sign Up button and the bar's height do not move; the origin is
+   the logo's left edge, so it grows into the empty space beside it. Hover only where the
+   device can hover, so a tap on a phone does not leave it enlarged. */
+#navbar__logo {
+    display: inline-block;
+    transform-origin: left center;
+    transition: transform 0.18s ease-out;
+}
+
+@media (hover: hover) {
+    #navbar__logo:hover {
+        transform: scale(1.05);
+    }
+}
+
+#navbar__logo:focus-visible {
+    transform: scale(1.05);
+}
+
 .navbar__menu {
     display: flex;
     justify-content: center;
@@ -314,7 +334,8 @@ body {
     .navbar__toggle-icon::after,
     .button,
     .navbar__menu,
-    .navbar__menu.active {
+    .navbar__menu.active,
+    #navbar__logo {
         transition: none;
     }
 }

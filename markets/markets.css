@@ -144,11 +144,13 @@
     font-size: 0.8rem;
 }
 
+/* "About the data": a quiet source note rather than a card. A short hairline over a narrow
+   column, the eyebrow and the title on one line at text size, the explanation below. */
 .markets__context h2 {
-    margin-top: 0.4rem;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-size: 1.05rem;
     font-weight: 500;
+    color: #494747;
 }
 
 /* Asset-class tabs */
@@ -1317,21 +1319,25 @@ a.quote:hover {
 }
 
 .markets__context {
-    display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    align-items: center;
-    gap: 2rem;
-    margin-top: 2.5rem;
-    padding: 1.75rem;
-    border-radius: 12px;
-    background: #eee5d6;
+    max-width: 760px;
+    margin-top: 2.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(73, 71, 71, 0.18);
+}
+
+.markets__context > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.75rem;
+    row-gap: 0.15rem;
 }
 
 .markets__context > p {
-    max-width: 620px;
+    margin-top: 0.45rem;
     color: #5e5952;
-    font-size: 0.95rem;
-    line-height: 1.7;
+    font-size: 0.875rem;
+    line-height: 1.65;
 }
 
 .markets__footer {
@@ -2110,11 +2116,6 @@ a.quote:hover {
 
     .stock-pick__aside {
         min-height: 230px;
-    }
-
-    .markets__context {
-        grid-template-columns: 1fr;
-        gap: 1rem;
     }
 }
 

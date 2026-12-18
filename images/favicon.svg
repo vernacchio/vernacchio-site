@@ -1,0 +1,5 @@
+<!-- Vernacch.io favicon master (DECISIONS.md D-035). Raster variants: node ../tools/icon-render.mjs build -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#f3dfc1"/>
+  <path fill="#000" d="M28 37C90 32 170 33 238 34C240 38 239 44 235 47C212 48 196 50 192 62C226 140 264 234 298 322C328 238 370 142 401 72C407 58 396 50 372 48C360 48 350 47 346 45C346 40 347 37 349 36C400 34 450 33 486 32C488 36 486 41 481 44C462 46 448 52 442 66C404 160 324 350 262 476C259 483 254 484 251 479C212 380 132 190 84 62C78 50 62 47 40 46C32 45 28 41 28 37Z"/>
+</svg>

@@ -20,22 +20,22 @@
         meta.setAttribute('content', content);
     }
 
-    function ensureFavicon(size) {
-        const href = '../images/favicon-' + size + '.png';
-        let link = head.querySelector('link[rel="icon"][sizes="' + size + 'x' + size + '"]');
-
-        if (!link) {
-            link = document.createElement('link');
-            link.setAttribute('rel', 'icon');
-            link.setAttribute('type', 'image/png');
-            link.setAttribute('sizes', size + 'x' + size);
-            head.appendChild(link);
-        }
-
+    // The same icon set as every other page (DECISIONS.md D-035): the SVG master, the ICO
+    // fallback, the Apple touch icon and the manifest that lists the Android icons.
+    function ensureLink(rel, href, attributes) {
+        const selector = 'link[rel="' + rel + '"][href="' + href + '"]';
+        if (head.querySelector(selector)) return;
+        const link = document.createElement('link');
+        link.setAttribute('rel', rel);
         link.setAttribute('href', href);
+        Object.keys(attributes || {}).forEach(function (name) { link.setAttribute(name, attributes[name]); });
+        head.appendChild(link);
     }
 
-    ['16', '32', '48', '96', '144', '192', '512'].forEach(ensureFavicon);
+    ensureLink('icon', '/favicon.ico', { sizes: '32x32' });
+    ensureLink('icon', '/images/favicon.svg', { type: 'image/svg+xml' });
+    ensureLink('apple-touch-icon', '/images/apple-touch-icon.png');
+    ensureLink('manifest', '/site.webmanifest');
 
     ensureMeta('og:title', document.title || 'Vernacch.io', true);
     ensureMeta(
