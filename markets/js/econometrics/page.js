@@ -64,7 +64,9 @@ export function startLearningPage(root = document) {
 const LABS = Object.freeze({
     'least-squares': function () { return import('./labs/least-squares.js').then(function (module) { return module.mountLeastSquaresLab; }); },
     'fx-regression': function () { return import('./labs/fx-regression.js').then(function (module) { return module.mountFxRegressionLab; }); },
-    'rolling-correlation': function () { return import('./labs/rolling-correlation.js').then(function (module) { return module.mountRollingCorrelationLab; }); }
+    'rolling-correlation': function () { return import('./labs/rolling-correlation.js').then(function (module) { return module.mountRollingCorrelationLab; }); },
+    'random-walk': function () { return import('./labs/unit-root.js').then(function (module) { return module.mountRandomWalkLab; }); },
+    'unit-root': function () { return import('./labs/unit-root.js').then(function (module) { return module.mountUnitRootLab; }); }
 });
 
 export function mountLabs(root = document) {

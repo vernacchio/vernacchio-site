@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <script src="/markets/js/econometrics/entry.js" data-topic="stationarity"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Stationarity, random walks and the Dickey–Fuller test: why some market series revert and others wander, how the augmented Dickey–Fuller test works, a seeded simulation of its size and power, and the test on real yields, USD/JPY and the 2s10s spread." />
+    <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
+    <title>Stationarity, random walks and the Dickey–Fuller test – Econometrics on the Trading Floor – Vernacch.io Markets</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/lib/katex/katex.min.css" />
+    <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="stylesheet" href="/markets/econometrics/econometrics.css" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+</head>
+<body class="markets-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links" aria-current="page">Markets</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/contact/" class="navbar__links">Feedback</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <span class="navbar__toggle-icon" aria-hidden="true"></span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="markets lesson" data-topic="stationarity">
+        <nav class="journey" data-journey aria-label="Econometrics on the Trading Floor: topics">
+            <p class="journey__title"><a href="/markets/#econometrics">Econometrics on the Trading Floor</a></p>
+        </nav>
+
+        <header class="lesson__header">
+            <p class="markets__eyebrow">Topic 4 · Core econometrics</p>
+            <h1>Stationarity, random walks and the Dickey–Fuller test</h1>
+            <p class="lesson__lead">
+                Some market series keep returning to an average; others can wander anywhere. The difference decides whether a
+                spread can be traded for mean reversion, whether a regression on levels means anything, and how uncertain a
+                forecast becomes with its horizon. This topic builds the idea from a simulation, derives the Dickey–Fuller test,
+                and applies it to real yields, a currency and a curve spread, with attention to what the test cannot tell you.
+            </p>
+            <nav class="lesson__contents" aria-label="In this topic">
+                <ol>
+                    <li><a href="#question">The question</a></li>
+                    <li><a href="#desk">On the desk</a></li>
+                    <li><a href="#intuition">Shocks that fade, shocks that last</a></li>
+                    <li><a href="#experiment">Experiment: simulate and test</a></li>
+                    <li><a href="#mathematics">The mathematics</a></li>
+                    <li><a href="#by-hand">The calculation by hand</a></li>
+                    <li><a href="#real-data">The test on market data</a></li>
+                    <li><a href="#reading">Reading the result</a></li>
+                    <li><a href="#limits">What the test cannot tell you</a></li>
+                    <li><a href="#markets">How desks build on it</a></li>
+                    <li><a href="#further">Further</a></li>
+                </ol>
+            </nav>
+        </header>
+
+        <section class="lesson__section" id="question" aria-labelledby="question-title">
+            <p class="lesson__step">The question</p>
+            <h2 id="question-title">Does a market series tend to return to an average, or can it wander without limit?</h2>
+            <p>
+                A series is <em>stationary</em> when its behaviour does not depend on when you look: it has the same average and
+                the same spread around that average in every period, and a shock pushes it away only for a while. A series with a
+                <em>unit root</em>, such as a random walk, has no average to return to: each shock moves it permanently, and the
+                range it can reach keeps widening with time.
+            </p>
+            <p>
+                Looking at a chart is not enough to tell the two apart: a slowly reverting series and a random walk can look
+                almost identical over a few years. The Dickey–Fuller test turns the question into a statistic, but, as this topic
+                shows, it often cannot give a clear answer.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="desk" aria-labelledby="desk-title">
+            <p class="lesson__step">The market application</p>
+            <h2 id="desk-title">On the desk</h2>
+            <p>
+                <strong>Mean-reversion trades.</strong> A relative-value trade, for example on a yield-curve spread or between two
+                closely related bonds, assumes the gap will return towards its usual level. That is a claim of stationarity. If
+                the gap has a unit root, there is no usual level to return to, and a position that has moved against you has no
+                reason to come back.
+            </p>
+            <p>
+                <strong>Regressions on levels.</strong> Two unrelated series that each wander tend to show a strong-looking
+                relationship in levels: a high \(R^2\) and large \(t\)-statistics that mean nothing. This is why Topics 2 and 3 and
+                the Analysis page work with changes. Testing for a unit root is the first check before using levels at all; the
+                next topic in this series will show the problem directly.
+            </p>
+            <p>
+                <strong>Risk and forecasting.</strong> For a stationary series, uncertainty about the future level levels off at a
+                limit. For a random walk it keeps growing: the standard deviation of the move over \(h\) periods grows with
+                \(\sqrt{h}\). How far a yield or a currency might be in a year depends on which description fits.
+            </p>
+            <p>
+                <strong>Economics.</strong> Many questions in international finance are stationarity questions. Purchasing power
+                parity says real exchange rates should revert; the consensus in the research literature is that deviations do
+                revert, but slowly, with half-lives of roughly three to five years, which is exactly the slow reversion that
+                unit-root tests struggle to detect.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="intuition" aria-labelledby="intuition-title">
+            <p class="lesson__step">The intuition</p>
+            <h2 id="intuition-title">Shocks that fade, shocks that last</h2>
+            <p>
+                Take a series that carries a fraction \(\phi\) of last period’s value into this period, plus a new random shock.
+                The fraction \(\phi\), the <em>persistence</em>, decides everything:
+            </p>
+            <ul>
+                <li><strong>\(\phi = 0\):</strong> nothing is carried over; every period is a fresh draw around the average.</li>
+                <li><strong>\(\phi = 0.9\):</strong> 90% of any shock survives each period, so it halves in about 6.6 periods. The
+                    series wanders, but is pulled back.</li>
+                <li><strong>\(\phi = 0.98\):</strong> a shock halves only after about 34 periods: the pull back exists but is
+                    weak.</li>
+                <li><strong>\(\phi = 1\):</strong> every shock survives in full, for ever. This is the random walk: the series has
+                    no average to return to.</li>
+            </ul>
+            <p>
+                A series can also rise steadily because of a <em>deterministic trend</em>, a fixed amount each period, while its
+                deviations from that trend fade. That differs from a <em>stochastic trend</em>, the drift a random walk picks up from
+                its accumulated shocks. The test can allow for a trend, and the choice matters.
+            </p>
+        </section>
+
+        <section class="lesson__section lesson__section--wide" id="experiment" aria-labelledby="experiment-title">
+            <p class="lesson__step">The experiment</p>
+            <h2 id="experiment-title">Simulate and test</h2>
+            <p class="lesson__narrow">
+                The chart shows a <strong>simulated</strong> series with the persistence you choose. Move \(\phi\) from 0 to 1 and
+                watch the series lose its anchor. For each draw the Dickey–Fuller test reports whether it rejects a unit root.
+                Then repeat the experiment 500 times to see how often the test gets the right answer.
+            </p>
+            <div class="lab" data-lab="random-walk" id="lab-random-walk">
+                <p class="lab__fallback">This experiment needs JavaScript. The test is worked by hand below.</p>
+            </div>
+            <div class="lesson__narrow">
+                <p><strong>Things to try.</strong></p>
+                <ul>
+                    <li>Set \(\phi = 1\) and repeat 500 times. The test rejects in about 5% of draws: when there really is a unit
+                        root, a 5% test raises a false alarm about once in twenty times. This is its <em>size</em>.</li>
+                    <li>Set \(\phi = 0.98\) with 250 observations and repeat. The series is stationary, yet the test detects it in
+                        only about one draw in nine. This is its <em>power</em>, and it is low.</li>
+                    <li>Keep \(\phi = 0.95\) and change \(N\): from 100 to 250 to 500 observations, the share of correct
+                        rejections rises from about 13% to 43% to 97%. More data, not a cleverer reading of one draw, is what
+                        separates slow reversion from a random walk.</li>
+                    <li>Press “New draw” a few times with \(\phi = 1\). Some random walks look as if they revert, and some
+                        stationary series look as if they trend.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="lesson__section" id="mathematics" aria-labelledby="mathematics-title">
+            <p class="lesson__step">The mathematics</p>
+            <h2 id="mathematics-title">From the AR(1) model to the test</h2>
+            <p>The simplest model with persistence is the first-order autoregression, AR(1):</p>
+            <div class="equation">
+                \[ y_t = \alpha + \phi\, y_{t-1} + \varepsilon_t \]
+                \[ \varepsilon_t \sim \iid\ \mathcal{N}(0, \sigma^2) \]
+                <ul class="equation__where">
+                    <li>\(y_t\): the series in period \(t\), in its own units (a yield in per cent, an exchange rate);</li>
+                    <li>\(\alpha\): a constant; \(\phi\): the persistence;</li>
+                    <li>\(\varepsilon_t\): the shock, independent from period to period, with variance \(\sigma^2\).</li>
+                </ul>
+            </div>
+            <p><strong>If \(|\phi| &lt; 1\)</strong>, the series is stationary, with</p>
+            <div class="equation">
+                \[ \E(y_t) = \frac{\alpha}{1 - \phi}, \qquad \Var(y_t) = \frac{\sigma^2}{1 - \phi^2} \]
+                \[ \text{half-life} = \frac{\ln 0.5}{\ln \phi} \]
+                <p class="equation__where-lead">The half-life is the number of periods for a shock to halve, since a shock is
+                    multiplied by \(\phi\) each period. The variance grows without limit as \(\phi\) approaches 1.</p>
+            </div>
+            <p><strong>If \(\phi = 1\)</strong>, with \(\alpha = 0\), the series is a random walk, the sum of all past shocks:</p>
+            <div class="equation">
+                \[ y_t = y_0 + \sum_{s=1}^{t} \varepsilon_s, \qquad \Var(y_t - y_0) = t\, \sigma^2 \]
+                <p class="equation__where-lead">The variance grows without limit, so the standard deviation of the move over \(h\)
+                    periods grows with \(\sqrt{h}\).</p>
+            </div>
+            <p><strong>The Dickey–Fuller regression.</strong> Subtract \(y_{t-1}\) from both sides of the AR(1). With
+                \(\Delta y_t = y_t - y_{t-1}\), in the series’ own units:</p>
+            <div class="equation">
+                \[ \Delta y_t = \alpha + \gamma\, y_{t-1} + \varepsilon_t, \qquad \gamma = \phi - 1 \]
+                <p class="equation__where-lead">A unit root, \(\phi = 1\), is \(\gamma = 0\): last period’s level says nothing about
+                    this period’s change. Stationarity, \(\phi &lt; 1\), is \(\gamma &lt; 0\): a high level tends to be followed by a
+                    fall.</p>
+            </div>
+            <p>The test is one-sided:</p>
+            <div class="equation">
+                \[ H_0\colon \gamma = 0 \ \text{(unit root)} \]
+                \[ H_1\colon \gamma &lt; 0 \ \text{(stationary)} \]
+                \[ \tau = \frac{\hat{\gamma}}{\SE(\hat{\gamma})} \]
+                <p class="equation__where-lead">\(\hat{\gamma}\) and \(\SE(\hat{\gamma})\) are the ordinary least-squares slope and
+                    standard error of Topics 1 and 2, with \(x_t = y_{t-1}\) as the explanatory variable and \(\Delta y_t\) as
+                    the dependent one. Reject \(H_0\) when \(\tau\) is below the critical value.</p>
+            </div>
+            <p><strong>Why not the usual \(t\) table?</strong> Under \(H_0\) the explanatory variable \(y_{t-1}\) is itself a random
+                walk, so \(\tau\) does not follow a \(t\) distribution. Its distribution, found by Dickey and Fuller (1979), sits
+                further to the left. With a constant, the large-sample 5% critical value is −2.86, not the −1.65 of a one-sided
+                \(t\)-test; with a constant and trend it is −3.41. Using −1.65 would reject a true unit root far more often than
+                5% of the time. This page uses MacKinnon’s (2010) critical values for the actual sample size and his (1994)
+                approximate \(p\)-values.</p>
+            <p><strong>The augmented test (ADF).</strong> Market changes are often autocorrelated: this week’s change is related
+                to last week’s. Left in the error term, that autocorrelation distorts the test, so the regression adds \(m\)
+                lagged changes, and may add a linear trend \(\delta t\):</p>
+            <div class="equation">
+                \[ \begin{aligned} \Delta y_t = \alpha + \delta t &amp;+ \gamma\, y_{t-1} \\ &amp;+ \sum_{j=1}^{m} \theta_j\, \Delta y_{t-j} + \varepsilon_t \end{aligned} \]
+                <p class="equation__where-lead">where \(\theta_j\) are the coefficients on the lagged changes. The statistic is
+                    still \(\tau = \hat{\gamma} / \SE(\hat{\gamma})\).</p>
+            </div>
+            <details class="lesson__details">
+                <summary>How the number of lags \(m\) is chosen</summary>
+                <p>The page follows the standard procedure (as in the Python library statsmodels). The largest \(m\) considered is
+                    \(12\,(N/100)^{1/4}\), rounded up: 16 for 250 observations, 19 for 520. Every \(m\) from 0 to that maximum is
+                    fitted on the same observations, and the one with the smallest Akaike information criterion wins:</p>
+                \[ \mathrm{AIC} = N \ln\!\Big(\frac{\RSS}{N}\Big) + 2k + \text{constant} \]
+                <p>where \(k\) is the number of coefficients. The criterion rewards a better fit (smaller \(\RSS\)) but charges for
+                    each extra coefficient. Too few lags leave autocorrelation that distorts the size of the test; too many waste
+                    observations and lower its power. The chosen model is then refitted on every observation it can use.</p>
+            </details>
+        </section>
+
+        <section class="lesson__section" id="by-hand" aria-labelledby="by-hand-title">
+            <p class="lesson__step">The calculation by hand</p>
+            <h2 id="by-hand-title">Eight observations, step by step</h2>
+            <p>
+                Eight values of a series: <strong>constructed numbers for illustration, not market records</strong>. They were
+                chosen so that the averages are whole numbers. The Dickey–Fuller regression with a constant and no lagged
+                differences is Topic 1’s regression of \(\Delta y_t\) on \(x_t = y_{t-1}\), over the seven periods that have a
+                previous value.
+            </p>
+            <div class="analysis__table-wrap lesson__table">
+                <table class="analysis__table" data-worked-df>
+                    <caption class="visually-hidden">Eight constructed observations, with the Dickey–Fuller calculation</caption>
+                    <thead>
+                        <tr><th scope="col">\(t\)</th><th scope="col" class="num">\(y_t\)</th><th scope="col" class="num">\(x_t = y_{t-1}\)</th><th scope="col" class="num">\(\Delta y_t\)</th><th scope="col" class="num">\(x_t - \bar{x}\)</th><th scope="col" class="num">\((x_t - \bar{x})\Delta y_t\)</th><th scope="col" class="num">\((x_t - \bar{x})^2\)</th><th scope="col" class="num">\(e_t\)</th><th scope="col" class="num">\(e_t^2\)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th scope="row">1</th><td class="num">10</td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+                        <tr><th scope="row">2</th><td class="num">8</td><td class="num">10</td><td class="num">−2</td><td class="num">−1</td><td class="num">+2</td><td class="num">1</td><td class="num">−2.7</td><td class="num">7.29</td></tr>
+                        <tr><th scope="row">3</th><td class="num">11</td><td class="num">8</td><td class="num">+3</td><td class="num">−3</td><td class="num">−9</td><td class="num">9</td><td class="num">+0.9</td><td class="num">0.81</td></tr>
+                        <tr><th scope="row">4</th><td class="num">10</td><td class="num">11</td><td class="num">−1</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">−1.0</td><td class="num">1.00</td></tr>
+                        <tr><th scope="row">5</th><td class="num">12</td><td class="num">10</td><td class="num">+2</td><td class="num">−1</td><td class="num">−2</td><td class="num">1</td><td class="num">+1.3</td><td class="num">1.69</td></tr>
+                        <tr><th scope="row">6</th><td class="num">13</td><td class="num">12</td><td class="num">+1</td><td class="num">+1</td><td class="num">+1</td><td class="num">1</td><td class="num">+1.7</td><td class="num">2.89</td></tr>
+                        <tr><th scope="row">7</th><td class="num">13</td><td class="num">13</td><td class="num">0</td><td class="num">+2</td><td class="num">0</td><td class="num">4</td><td class="num">+1.4</td><td class="num">1.96</td></tr>
+                        <tr><th scope="row">8</th><td class="num">10</td><td class="num">13</td><td class="num">−3</td><td class="num">+2</td><td class="num">−6</td><td class="num">4</td><td class="num">−1.6</td><td class="num">2.56</td></tr>
+                        <tr class="analysis__total"><th scope="row">Sum</th><td class="num"></td><td class="num">77</td><td class="num">0</td><td class="num">0</td><td class="num">−14</td><td class="num">20</td><td class="num">0</td><td class="num">18.2</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <ol class="analysis__steps lesson__steps">
+                <li><strong>Averages.</strong> \(\bar{x} = 77 / 7 = 11\) and the average change is \(0 / 7 = 0\).</li>
+                <li><strong>The slope.</strong> \(S_{xy} = -14\) and \(S_{xx} = 20\), so \(\hat{\gamma} = -14 / 20 = -0.70\), and
+                    \(\hat{\alpha} = 0 - (-0.70) \times 11 = 7.7\). The implied persistence is \(\hat{\phi} = 1 + \hat{\gamma} = 0.30\):
+                    on these numbers the series looks strongly mean-reverting.</li>
+                <li><strong>Residuals.</strong> \(e_t = \Delta y_t - (7.7 - 0.70\, x_t)\), in the table; their squares add to
+                    \(\RSS = 18.2\).</li>
+                <li><strong>The standard error.</strong> With \(N = 7\) and two coefficients:
+                    <div class="equation">
+                        \[ \begin{aligned} \SE(\hat{\gamma}) &amp;= \sqrt{\frac{\RSS / (N - 2)}{S_{xx}}} \\ &amp;= \sqrt{\frac{18.2 / 5}{20}} = 0.4266 \end{aligned} \]
+                    </div>
+                </li>
+                <li><strong>The statistic.</strong>
+                    <div class="equation">
+                        \[ \tau = \frac{-0.70}{0.4266} = -1.64 \]
+                    </div>
+                </li>
+                <li><strong>The decision.</strong> MacKinnon’s 5% critical value for seven observations with a constant is
+                    −3.48 (1%: −4.94; 10%: −2.84). \(\tau = -1.64\) is well above it, so the test does <em>not</em> reject a unit
+                    root; the approximate \(p\)-value is 0.46.</li>
+                <li><strong>The lesson.</strong> An estimated persistence of 0.30 looks like fast mean reversion, yet seven
+                    observations cannot rule out a random walk. Failing to reject is not evidence of a unit root; it is a lack
+                    of evidence against one.</li>
+            </ol>
+        </section>
+
+        <section class="lesson__section lesson__section--wide" id="real-data" aria-labelledby="real-data-title">
+            <p class="lesson__step">Real data</p>
+            <h2 id="real-data-title">The test on market data</h2>
+            <p class="lesson__narrow">
+                Ten years of weekly data for a yield, a currency and a curve spread. The upper chart is the level, the lower one
+                the weekly changes. The augmented test is run on each, with the number of lagged changes chosen by AIC. Switch
+                between a constant and a constant with a trend, and compare the levels with the changes.
+            </p>
+            <div class="lab" data-lab="unit-root" id="lab-unit-root">
+                <p class="lab__fallback">This experiment needs JavaScript and the site’s market-data service. The test is worked by hand above.</p>
+            </div>
+        </section>
+
+        <section class="lesson__section" id="reading" aria-labelledby="reading-title">
+            <p class="lesson__step">The interpretation</p>
+            <h2 id="reading-title">Reading the result</h2>
+            <p>
+                <strong>Levels usually fail to reject; changes reject decisively.</strong> That is the typical pattern for
+                yields and exchange rates, and it is why market relationships are usually analysed in changes. In the language of
+                the field, such a series is “integrated of order one”, I(1): its level behaves like a random walk, its changes like
+                a stationary series.
+            </p>
+            <p>
+                <strong>Not rejecting is not proof.</strong> A yield cannot wander without limit for ever, so in the very long run
+                it cannot have a true unit root. Over ten years, though, it may revert so slowly that the test cannot tell it apart
+                from one. Treating the level as if it had a unit root is a practical working assumption for that sample, not a
+                fact about the market.
+            </p>
+            <p>
+                <strong>Rejecting is not the end.</strong> A rejection says the series has behaved as if it reverts over this
+                sample. It does not say how fast, whether the average it reverts to is stable, or that it will keep doing so. A
+                spread that has reverted for ten years can stop reverting after a change in policy.
+            </p>
+            <p>
+                <strong>The deterministic terms matter.</strong> Including a trend makes the test harder to pass (the 5% critical
+                value moves from about −2.86 to −3.41), but leaving out a real trend makes a trend-stationary series look like a
+                random walk. Choose the terms from what is economically plausible: yields and spreads have no reason to trend for
+                ever, so a constant is the usual choice for them.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="limits" aria-labelledby="limits-title">
+            <p class="lesson__step">The limitations</p>
+            <h2 id="limits-title">What the test cannot tell you</h2>
+            <ul>
+                <li><strong>Low power near a unit root.</strong> As the simulation shows, persistence of 0.98 with 250 observations
+                    is detected only about one time in nine. Weekly data over ten years cannot reliably distinguish very slow
+                    reversion from none.</li>
+                <li><strong>Breaks look like unit roots.</strong> A one-off shift in the average, such as a new monetary-policy
+                    regime, makes a stationary series look non-stationary to the test (Perron, 1989).</li>
+                <li><strong>The specification changes the answer.</strong> The number of lags and the choice of constant or trend
+                    can move \(\tau\) across the critical value. Report what was chosen and check that the conclusion survives
+                    reasonable alternatives.</li>
+                <li><strong>Approximate \(p\)-values.</strong> MacKinnon’s \(p\)-values come from large-sample approximations;
+                    in short samples, the finite-sample critical values are the better guide.</li>
+                <li><strong>Many tests, some false alarms.</strong> Testing many series, or one series many ways, will produce
+                    some rejections by chance alone, about one in twenty at the 5% level.</li>
+                <li><strong>Not a trading signal.</strong> Even a clear rejection says nothing about the speed of reversion, the
+                    costs of trading it, or whether the past behaviour will continue.</li>
+            </ul>
+        </section>
+
+        <section class="lesson__section" id="markets" aria-labelledby="markets-application-title">
+            <p class="lesson__step">The professional application</p>
+            <h2 id="markets-application-title">How desks build on it</h2>
+            <ul>
+                <li><strong>Tests with the opposite null.</strong> The KPSS test (Kwiatkowski, Phillips, Schmidt and Shin, 1992)
+                    takes stationarity as its null. Running both helps: if ADF does not reject and KPSS does, the evidence points
+                    to a unit root; if neither rejects, the data are simply not informative.</li>
+                <li><strong>More powerful variants.</strong> The DF-GLS test (Elliott, Rothenberg and Stock, 1996) removes the
+                    constant and trend more efficiently and has noticeably more power near a unit root. The Phillips–Perron test
+                    corrects for autocorrelation without adding lags.</li>
+                <li><strong>Breaks.</strong> Tests such as Zivot–Andrews (1992) allow for a shift at an unknown date.</li>
+                <li><strong>Half-lives for trading.</strong> For a spread that does revert, desks estimate \(\phi\) and the
+                    half-life to judge how long a position may take to pay off, and size it accordingly.</li>
+                <li><strong>Cointegration.</strong> Two series can each have a unit root while a combination of them is
+                    stationary: the basis of pairs trading and of many long-run relationships. Engle and Granger (1987) test this
+                    by applying a unit-root test to the residuals of a regression on levels, with different critical values. It
+                    builds directly on this topic.</li>
+            </ul>
+        </section>
+
+        <section class="lesson__section" id="further" aria-labelledby="further-title">
+            <p class="lesson__step">Further exploration</p>
+            <h2 id="further-title">Further</h2>
+            <ul>
+                <li>Why the Analysis page works with changes, not levels:
+                    <a href="/markets/analysis/#learn-correlation-levels">changes, not levels</a> and
+                    <a href="/markets/analysis/#learn-spurious">levels, changes and spurious regression</a>.</li>
+                <li>Autocorrelation, which the lagged changes in the augmented test absorb:
+                    <a href="/markets/analysis/#learn-autocorrelation">residual autocorrelation</a>.</li>
+                <li>The original papers: Dickey and Fuller (1979), “Distribution of the estimators for autoregressive time series
+                    with a unit root”, <em>Journal of the American Statistical Association</em>; MacKinnon (2010), “Critical
+                    values for cointegration tests”, Queen’s Economics Department Working Paper 1227.</li>
+            </ul>
+        </section>
+
+        <nav class="pager" data-pager aria-label="Topics">
+            <a class="pager__link pager__link--hub" href="/markets/#econometrics"><span class="pager__label">All topics</span><span class="pager__title">Econometrics on the Trading Floor</span></a>
+        </nav>
+
+        <p class="markets__feedback">
+            Is something unclear, or did the experiment behave unexpectedly?
+            <a href="/contact/">Send feedback <span aria-hidden="true">→</span></a>
+        </p>
+    </main>
+
+    <footer class="markets__footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+        <a href="/contact/">Feedback</a>
+    </footer>
+
+    <script src="/script.js"></script>
+    <script defer src="/lib/katex/katex.min.js"></script>
+    <script type="module" src="/markets/js/econometrics/app.js"></script>
+</body>
+</html>

@@ -48,6 +48,14 @@ export const TOPICS = Object.freeze([
         title: 'Correlation and rolling correlation',
         question: 'Is the link between two markets stable, or does one correlation number hide very different periods?',
         path: '/markets/econometrics/rolling-correlation/'
+    }),
+    Object.freeze({
+        id: 'stationarity',
+        number: 4,
+        phase: 1,
+        title: 'Stationarity, random walks and the Dickey–Fuller test',
+        question: 'Does a market series tend to return to an average, or can it wander without limit?',
+        path: '/markets/econometrics/stationarity/'
     })
 ]);
 
