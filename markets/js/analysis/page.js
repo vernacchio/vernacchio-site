@@ -8,7 +8,9 @@ import { clear, h } from '../ui/dom.js';
 import { formatObservationDate, formatRetrievedAt, formatValue } from '../ui/format.js';
 import { renderMath } from '../ui/math.js';
 import { pairFromMatrix, prepareComparison, prepareCorrelation, toCsv } from './prepare.js';
+import { deskQuestions, describeComparison, describeHorizons, describeObserved, describeShifts, prepareHorizons, rowReading } from './horizons.js';
 import { renderRegression } from './regression-view.js';
+import { relationshipFor, STATUS } from './relationships.js';
 import { analysableIndicators, MAX_SERIES, pairFor, parseState, PERIODS, rangeFor, regressionFor, serializeState, WINDOWS, windowFor } from './state.js';
 
 const FREQUENCY_TEXT = Object.freeze({
@@ -84,7 +86,8 @@ export function describeCorrelation(prepared) {
         : noun.charAt(0).toUpperCase() + noun.slice(1) + 's in which ' + a + '’s ' + changeName(focus.a) + ' was above its average tended to be '
             + noun + 's in which ' + b + '’s ' + changeName(focus.b) + ' was below its average.');
     sentences.push('\\(r^2 = ' + formatValue({ unit: 'correlation', decimals: 2 }, focus.r * focus.r) + '\\): a straight line relating the two accounts for about '
-        + Math.round(focus.r * focus.r * 100) + '% of the variation in either, in this sample.');
+        + Math.round(focus.r * focus.r * 100) + '% of the variation in either, in this sample. It is \\(r^2\\), not \\(r\\), that reads as a share: a correlation of '
+        + formatR(focus.r) + ' does not mean that ' + Math.round(Math.abs(focus.r) * 100) + '% is explained.');
     if (focus.interval && focus.interval.lower <= 0 && focus.interval.upper >= 0) {
         sentences.push('The interval includes zero, so this sample cannot distinguish the relationship from no linear relationship at all.');
     }
@@ -403,6 +406,23 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         section.appendChild(controlsRow);
 
         section.appendChild(h('h3', { className: 'analysis__subheading', text: focus.a.name + ' and ' + focus.b.name }));
+        const relationship = relationshipFor(focus.a.id, focus.b.id);
+        const horizons = focus.r === null ? null : prepareHorizons(focus, prepared.frequency.id);
+        const andList = function (items) { return items.length > 1 ? items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1] : items.join(''); };
+        if (horizons) {
+            const shownRows = horizons.rows.filter(function (row) { return row.r !== null; });
+            section.appendChild(h('p', { className: 'analysis__lead-reading', dataset: { correlationLead: '' }, text: 'Over the full sample the correlation of ' + prepared.frequency.id
+                + ' changes was ' + formatR(focus.r) + ' (' + focus.n + ' changes, ' + formatObservationDate(focus.firstKey) + ' – ' + formatObservationDate(focus.lastKey) + ').'
+                + (shownRows.length ? ' Over the latest ' + andList(shownRows.map(function (row) { return row.label; })) + ' it was '
+                    + andList(shownRows.map(function (row) { return formatR(row.r); })) + '.' : '') }));
+        }
+        const compared = describeComparison(focus.a, focus.b, prepared.frequency);
+        section.appendChild(h('div', { className: 'analysis__compared', dataset: { correlationCompared: '' } }, [
+            h('h4', { className: 'analysis__minor', text: 'What is being compared' })
+        ].concat(compared.series.map(function (item) {
+            return h('p', null, [h('strong', { text: item.name + '. ' }), item.text]);
+        }), [compared.direction ? h('p', { text: compared.direction }) : null])));
+        section.appendChild(h('h4', { className: 'analysis__minor', text: 'Full sample: the benchmark' }));
         section.appendChild(h('dl', { className: 'analysis__stats', dataset: { correlationStats: '' } }, [
             h('div', null, [h('dt', { text: 'Correlation \\(r\\)' }), h('dd', { text: formatR(focus.r) })]),
             h('div', null, [h('dt', { text: '95% interval' }), h('dd', { text: focus.interval ? formatR(focus.interval.lower) + ' to ' + formatR(focus.interval.upper) : '—' })]),
@@ -412,6 +432,73 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
         section.appendChild(h('div', { className: 'analysis__reading', dataset: { correlationReading: '' } }, describeCorrelation(prepared).map(function (sentence) {
             return h('p', { text: sentence });
         })));
+        let horizonPattern = null;
+        if (horizons) {
+            section.appendChild(h('h4', { className: 'analysis__minor', id: 'correlation-horizons', text: 'The latest ' + andList(horizons.rows.map(function (row) { return row.label.replace(/ \w+$/, ''); }))
+                + ' ' + prepared.frequency.noun + 's, against the full sample' }));
+            const cell = function (label, attributes, text) { return h('td', Object.assign({ 'data-label': label }, attributes), [text]); };
+            const rows = horizons.rows.map(function (row) {
+                return h('tr', { dataset: { horizon: String(row.window) } }, [
+                    h('th', { scope: 'row', 'data-label': 'Horizon' }, [row.label + (row.span ? ' (' + row.span + ')' : '')]),
+                    cell('r', { className: 'num' }, formatR(row.r)),
+                    cell('95% interval', { className: 'num' }, row.interval ? formatR(row.interval.lower) + ' to ' + formatR(row.interval.upper) : '—'),
+                    cell('N', { className: 'num' }, String(row.n)),
+                    cell('Changes', null, row.r === null ? '—' : formatObservationDate(row.fromKey) + ' – ' + formatObservationDate(row.toKey)),
+                    cell('Reading', { className: 'analysis__horizon-reading' }, rowReading(row, horizons))
+                ]);
+            });
+            rows.push(h('tr', { className: 'analysis__horizons-full', dataset: { horizon: 'full' } }, [
+                h('th', { scope: 'row', 'data-label': 'Horizon' }, ['Full sample']),
+                cell('r', { className: 'num' }, formatR(horizons.full.r)),
+                cell('95% interval', { className: 'num' }, horizons.full.interval ? formatR(horizons.full.interval.lower) + ' to ' + formatR(horizons.full.interval.upper) : '—'),
+                cell('N', { className: 'num' }, String(horizons.full.n)),
+                cell('Changes', null, formatObservationDate(horizons.full.fromKey) + ' – ' + formatObservationDate(horizons.full.toKey)),
+                cell('Reading', { className: 'analysis__horizon-reading' }, 'The benchmark: every aligned change in the sample, computed once.')
+            ]));
+            section.appendChild(h('div', { className: 'analysis__table-wrap analysis__table-wrap--horizons' }, [
+                h('table', { className: 'analysis__table analysis__horizons', dataset: { correlationHorizons: '' } }, [
+                    h('caption', { text: 'Each latest reading ends with the last common ' + prepared.frequency.noun + ' and uses the stated number of ' + prepared.frequency.id + ' changes.' }),
+                    h('thead', null, [h('tr', null, ['Horizon', '\\(r\\)', '95% interval', '\\(N\\)', 'Changes', 'Reading'].map(function (label, index) {
+                        return h('th', { scope: 'col', className: index && index < 4 ? 'num' : '', text: label });
+                    }))]),
+                    h('tbody', null, rows)
+                ])
+            ]));
+            const horizonReading = describeHorizons(horizons, { noun: noun, rolling: prepared.rolling, window: windowOption.periods });
+            horizonPattern = horizonReading.pattern;
+            section.appendChild(h('div', { className: 'analysis__reading', dataset: { horizonReading: horizonReading.pattern } }, horizonReading.sentences.map(function (sentence) {
+                return h('p', { text: sentence });
+            })));
+            section.appendChild(h('p', { className: 'analysis__note' }, [
+                h('a', { href: '#learn-horizons', text: 'Reading the horizons together' }), ' · ',
+                h('a', { href: '#learn-correlation-reading', text: 'What a correlation of a given size means' })
+            ]));
+
+            section.appendChild(h('h4', { className: 'analysis__minor', text: 'What the numbers show' }));
+            section.appendChild(h('div', { className: 'analysis__reading', dataset: { correlationObserved: '' } }, describeObserved({
+                a: focus.a, b: focus.b, focus: focus, horizons: horizons, byYear: prepared.byYear, relationship: relationship, frequency: prepared.frequency
+            }).map(function (sentence) { return h('p', { text: sentence }); })));
+        }
+
+        // The economics of the pair and how a desk would use it: authored mechanisms, labelled by
+        // how well established they are (relationships.js), opened on demand.
+        section.appendChild(h('details', { className: 'analysis__explainer analysis__pair-detail', dataset: { correlationMechanisms: relationship.id } }, [
+            h('summary', { text: relationship.generic ? 'Why these markets might be related: no established link' : 'Why these markets might be related' })
+        ].concat(relationship.mechanisms.map(function (item) {
+            return h('p', null, [h('strong', { text: item.title + '. ' }), h('span', { className: 'analysis__status', text: STATUS[item.status] + '. ' }), item.text]);
+        }), relationship.limits.map(function (text) {
+            return h('p', null, [h('strong', { text: 'What this page cannot show. ' }), text]);
+        }), [h('p', { className: 'analysis__note', text: 'How firm each point is: “by construction” is arithmetic; “no-arbitrage pricing” holds because traders would otherwise profit without risk; '
+            + 'a “standard framework” is the usual economic account; an “observed tendency” has often held but is not a rule; a “possible explanation” is plausible but unproven.' })])));
+        const questions = horizons ? deskQuestions(relationship, horizons, horizonPattern) : relationship.desk.questions;
+        section.appendChild(h('details', { className: 'analysis__explainer analysis__pair-detail', dataset: { correlationDesk: '' } }, [
+            h('summary', { text: 'How a Markets desk would use this' }),
+            h('ul', null, relationship.desk.uses.map(function (text) { return h('li', { text: text }); })),
+            h('p', null, [h('strong', { text: 'Questions an analyst might ask next' })]),
+            h('ul', null, questions.map(function (text) { return h('li', { text: text }); })),
+            h('p', { text: 'None of this is a trading signal or a forecast: a correlation describes how two markets moved together in this sample, and relationships change.' })
+        ]));
+
         if (focus.levelsR !== null && focus.r !== null) {
             section.appendChild(h('p', { className: 'analysis__note', dataset: { correlationLevels: '' }, text: 'For contrast, the correlation of the levels over the same '
                 + noun + 's is ' + formatR(focus.levelsR) + '. Levels that trend can be highly correlated even when the markets move independently; see “Why correlate changes, not levels” below.' }));
@@ -440,6 +527,12 @@ export function startAnalysisPage(root = document, location = globalThis.locatio
             };
             render();
             observers.push(observeWidth(container, render));
+            const shifts = describeShifts(prepared.rolling, focus.changes.keys, windowOption.periods, focus.r, noun);
+            if (shifts.length) {
+                figure.appendChild(h('div', { className: 'analysis__reading analysis__shifts', dataset: { correlationShifts: '' } }, [
+                    h('h4', { className: 'analysis__minor', text: 'How the relationship has shifted' })
+                ].concat(shifts.map(function (sentence) { return h('p', { text: sentence }); }))));
+            }
         } else {
             figure.appendChild(h('p', { className: 'analysis__message', text: 'The sample has fewer than ' + (windowOption.periods + 1) + ' changes, too few for a rolling ' + windowOption.label + ' window. Choose a shorter window, a longer period or a higher frequency.' }));
         }

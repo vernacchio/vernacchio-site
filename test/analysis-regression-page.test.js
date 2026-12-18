@@ -371,7 +371,10 @@ describe('regression results: inspection, stability and links', () => {
         expect(pairRationale('us10ybe', 'us10yreal').mechanical).toBe(true);
         expect(pairRationale('eurusd', 'usdbroad').mechanical).toBe(true);
         expect(pairRationale('us10y', 'us2y').text).toMatch(/curve beta/);
-        const generic = pairRationale('wti', 'us2y');
+        // Oil and yields gained an explanation with the shared relationship knowledge (D-036),
+        // which states that the sign is not stable; a curve spread against oil still has none.
+        expect(pairRationale('wti', 'us2y')).toMatchObject({ generic: false, text: expect.stringMatching(/sign is not stable/) });
+        const generic = pairRationale('wti', 'us2s10s');
         expect(generic.generic).toBe(true);
         expect(generic.text).toMatch(/No standard desk rationale/);
         expect(WORKED_EXAMPLES).toHaveLength(3);

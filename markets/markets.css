@@ -1757,6 +1757,157 @@ a.quote:hover {
     margin: 0 0 0.5rem;
 }
 
+/* The pair reading in the correlation section (DECISIONS.md D-036): a lead sentence, small
+   serif subheadings, the horizons table with the full sample ruled off as the benchmark, and
+   the pair's economics in the same disclosure style as the notes. No colour coding. */
+.analysis__lead-reading {
+    max-width: 46rem;
+    margin: 0 0 0.75rem;
+    color: #2f2d2d;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.05rem;
+    line-height: 1.55;
+}
+
+.analysis__minor {
+    margin: 1.5rem 0 0.45rem;
+    color: #2f2d2d;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 0.98rem;
+    font-weight: 600;
+}
+
+.analysis__compared {
+    max-width: 46rem;
+    color: #3f3c39;
+    font-size: 0.9rem;
+    line-height: 1.65;
+}
+
+.analysis__compared p {
+    margin: 0 0 0.45rem;
+}
+
+.analysis__correlation .analysis__table-wrap--horizons {
+    width: 100%;
+    max-width: 60rem;
+    max-height: none;
+    margin-top: 0.25rem;
+}
+
+.analysis__horizons {
+    font-size: 0.82rem;
+}
+
+.analysis__horizons th,
+.analysis__horizons td {
+    padding: 0.45rem 0.6rem;
+    vertical-align: top;
+}
+
+.analysis__horizons tbody th {
+    white-space: nowrap;
+}
+
+.analysis__horizons td:nth-child(5) {
+    white-space: nowrap;
+}
+
+.analysis__horizon-reading {
+    min-width: 15rem;
+    color: #5e5952;
+}
+
+.analysis__horizons-full th,
+.analysis__horizons-full td {
+    border-top: 1px solid rgba(73, 71, 71, 0.35);
+}
+
+.analysis__status {
+    color: #77716a;
+    font-style: italic;
+}
+
+.analysis__pair-detail {
+    max-width: 46rem;
+}
+
+.analysis__shifts {
+    margin-top: 0.75rem;
+}
+
+.analysis__shifts .analysis__minor {
+    margin-top: 0.5rem;
+}
+
+/* Narrow screens: each horizon becomes a short block of labelled lines, so nothing scrolls. */
+@media (max-width: 640px) {
+    .analysis__horizons,
+    .analysis__horizons tbody,
+    .analysis__horizons tr,
+    .analysis__horizons th,
+    .analysis__horizons td {
+        display: block;
+    }
+
+    .analysis__horizons thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    .analysis__horizons caption {
+        display: block;
+    }
+
+    .analysis__horizons tr {
+        padding: 0.5rem 0;
+        border-bottom: 1px solid rgba(73, 71, 71, 0.12);
+    }
+
+    .analysis__horizons th,
+    .analysis__horizons td {
+        display: grid;
+        grid-template-columns: 6.5rem minmax(0, 1fr);
+        gap: 0.5rem;
+        padding: 0.1rem 0.6rem;
+        border: 0;
+        text-align: left;
+    }
+
+    .analysis__horizons .num {
+        text-align: left;
+    }
+
+    .analysis__horizons th::before,
+    .analysis__horizons td::before {
+        content: attr(data-label);
+        color: #8a847c;
+        font-weight: 400;
+    }
+
+    .analysis__horizons tbody th {
+        white-space: normal;
+        font-weight: 700;
+    }
+
+    .analysis__horizon-reading {
+        min-width: 0;
+    }
+
+    .analysis__horizons-full {
+        border-top: 1px solid rgba(73, 71, 71, 0.35);
+    }
+
+    .analysis__horizons-full th,
+    .analysis__horizons-full td {
+        border-top: 0;
+    }
+}
+
 .analysis__chart--rolling {
     max-width: 46rem;
     margin-top: 1.25rem;

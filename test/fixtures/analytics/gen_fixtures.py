@@ -115,6 +115,47 @@ out["correlation"] = {
 }
 
 
+# Correlation horizons (DECISIONS.md D-036): the latest 13-, 26- and 52-week readings are the
+# correlation of the last w changes, which equals the last value of pandas rolling(w).corr().
+# Windows shorter than 10 changes or longer than the sample get no coefficient.
+first_key = (weeks[0] - pd.Timedelta(days=7)).strftime("%Y-%m-%d")  # the period the first change starts from
+horizons = []
+for w in (13, 26, 52, 156, 200, 8):
+    entry = {"window": w}
+    if w >= 10 and w <= len(cx):
+        tail_x = cx.iloc[-w:].to_numpy()
+        tail_y = cy.iloc[-w:].to_numpy()
+        entry.update(pearson_with_interval(tail_x, tail_y))
+        entry["rollingLast"] = float(cx.rolling(w).corr(cy).iloc[-1])
+        entry["fromKey"] = first_key if w == len(cx) else weeks[len(cx) - w - 1].strftime("%Y-%m-%d")
+        entry["toKey"] = weeks[-1].strftime("%Y-%m-%d")
+    horizons.append(entry)
+
+# Leave-one-out: r without each week in turn, by brute force with scipy.
+loo = [float(stats.pearsonr(np.delete(cx.to_numpy(), i), np.delete(cy.to_numpy(), i)).statistic) for i in range(len(cx))]
+full_r = float(stats.pearsonr(cx.to_numpy(), cy.to_numpy()).statistic)
+most = int(np.argmax(np.abs(np.array(loo) - full_r)))
+
+# The teaching example: two windows of three constructed observations whose own correlations
+# are +1 and -1 (average 0), while the six together correlate strongly, because the full sample
+# measures deviations from the overall averages and each window from its own.
+wx = np.array([1, 2, 3, 4, 5, 6], dtype=float)
+wy = np.array([1, 2, 3, 10, 9, 8], dtype=float)
+out["horizons"] = {
+    "firstKey": first_key,
+    "readings": horizons,
+    "rollingMean26": float(cx.rolling(26).corr(cy).dropna().mean()),
+    "full": full_r,
+    "mostInfluential": {"index": most, "key": weeks[most].strftime("%Y-%m-%d"), "r": loo[most]},
+    "worked": {
+        "x": wx.tolist(), "y": wy.tolist(),
+        "first": float(stats.pearsonr(wx[:3], wy[:3]).statistic),
+        "second": float(stats.pearsonr(wx[3:], wy[3:]).statistic),
+        "full": float(stats.pearsonr(wx, wy).statistic),
+    },
+}
+
+
 # M3.3 simple linear regression: y = alpha + beta * x + error, by OLS.
 def ols_reference(x, y):
     x = np.asarray(x, dtype=float)

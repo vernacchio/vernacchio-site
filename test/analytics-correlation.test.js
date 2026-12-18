@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { correlationByYear, fisherInterval, pairChanges, pearson, rollingCorrelation } from '../markets/js/analytics/correlation.js';
+import { correlationByYear, fisherInterval, horizonCorrelations, meanRolling, mostInfluential, pairChanges, pearson, rollingCorrelation } from '../markets/js/analytics/correlation.js';
 import { readProjectFile } from './fixtures.js';
 
 // Checked against scipy.stats.pearsonr (r and its Fisher-z interval), pandas
@@ -78,5 +78,55 @@ describe('pair preparation', () => {
         const levels = pearson(pair.levelsX, pair.levelsY);
         close(levels, C.pipelineWeeklyLevels);
         expect(Math.abs(levels)).toBeGreaterThan(Math.abs(pearson(pair.x, pair.y)) + 0.3);
+    });
+});
+
+// Horizons (DECISIONS.md D-036), checked against scipy on the last w changes and against
+// pandas rolling(w).corr().iloc[-1]; leave-one-out against scipy by brute force.
+describe('correlation horizons match scipy and pandas', () => {
+    const H = REFERENCE.horizons;
+    const readings = horizonCorrelations(C.keys, C.x, C.y, H.firstKey, H.readings.map((reading) => reading.window));
+
+    it('gives the latest reading at each horizon, its interval, N and dates', () => {
+        H.readings.filter((reference) => reference.r !== undefined).forEach((reference) => {
+            const reading = readings.find((item) => item.window === reference.window);
+            close(reading.r, reference.r);
+            close(reading.r, reference.rollingLast);
+            close(reading.interval.lower, reference.lower);
+            close(reading.interval.upper, reference.upper);
+            expect([reading.n, reading.fromKey, reading.toKey]).toEqual([reference.n, reference.fromKey, reference.toKey]);
+        });
+    });
+
+    it('agrees with the last point of the rolling chart for the same window', () => {
+        [13, 26, 52].forEach((window) => {
+            const rolling = rollingCorrelation(C.keys, C.x, C.y, window);
+            const reading = readings.find((item) => item.window === window);
+            expect(reading.r).toBe(rolling[rolling.length - 1].r);
+            expect(reading.toKey).toBe(rolling[rolling.length - 1].key);
+        });
+    });
+
+    it('marks a window that uses the whole sample, and withholds windows that are too short or too long', () => {
+        expect(readings.find((item) => item.window === 156)).toMatchObject({ wholeSample: true, fromKey: H.firstKey });
+        expect(readings.find((item) => item.window === 200)).toMatchObject({ r: null, reason: 'sample-too-short', n: 156 });
+        expect(readings.find((item) => item.window === 8)).toMatchObject({ r: null, reason: 'too-short', minN: 10 });
+    });
+
+    it('shows that the full-sample r is not the average of the rolling readings', () => {
+        close(meanRolling(rollingCorrelation(C.keys, C.x, C.y, 26)), H.rollingMean26);
+        close(pearson(C.x, C.y), H.full);
+        expect(Math.abs(H.rollingMean26 - H.full)).toBeGreaterThan(0.005);
+        const W = H.worked;
+        close(pearson(W.x.slice(0, 3), W.y.slice(0, 3)), W.first);
+        close(pearson(W.x.slice(3), W.y.slice(3)), W.second);
+        close(pearson(W.x, W.y), W.full);
+    });
+
+    it('finds the most influential week as brute-force leave-one-out does', () => {
+        const most = mostInfluential(C.keys, C.x, C.y);
+        expect([most.index, most.key]).toEqual([H.mostInfluential.index, H.mostInfluential.key]);
+        close(most.r, H.mostInfluential.r);
+        close(most.full, H.full);
     });
 });

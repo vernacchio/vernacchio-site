@@ -123,6 +123,61 @@
                 <p><strong>How professionals build on it.</strong> Desks watch rolling and exponentially weighted correlations, compare them across market regimes, and use rank-based measures that are less sensitive to outliers. Regression (below) goes a step further by estimating how much one series has moved, on average, per unit move in another.</p>
             </details>
 
+            <details class="analysis__explainer" id="learn-correlation-reading">
+                <summary>Reading a correlation coefficient: size, sign and what it cannot tell you</summary>
+                <p><strong>The question.</strong> The page reports, say, \(r = 0.51\). What does that number actually say about two markets?</p>
+                <p><strong>Who uses it.</strong> Every desk reads correlations, but none reads them through a fixed scale: a 0.5 between two Treasury maturities would be unusually low, while a 0.5 between a currency and a yield is a close link by FX standards.</p>
+                <p><strong>A rough guide.</strong> The labels the page uses are approximate teaching conventions, not professional or trading thresholds:</p>
+                <div class="analysis__table-wrap">
+                    <table class="analysis__table analysis__bands" data-correlation-bands>
+                        <thead><tr><th scope="col">\(r\)</th><th scope="col">Described as</th></tr></thead>
+                        <tbody>
+                            <tr><td>+0.80 to +1.00</td><td>very strong positive</td></tr>
+                            <tr><td>+0.60 to +0.79</td><td>strong positive</td></tr>
+                            <tr><td>+0.40 to +0.59</td><td>moderate positive</td></tr>
+                            <tr><td>−0.39 to +0.39</td><td>weak</td></tr>
+                            <tr><td>−0.40 to −0.59</td><td>moderate negative</td></tr>
+                            <tr><td>−0.60 to −0.79</td><td>strong negative</td></tr>
+                            <tr><td>−0.80 to −1.00</td><td>very strong negative</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>How useful a given value is depends on the instruments, the frequency, the sample size, the market environment and what you want to use it for. A hedge needs a far higher and steadier correlation than a question worth investigating.</p>
+                <p><strong>Reading +0.51.</strong> A moderate positive straight-line relationship in the selected sample: the two series have tended to move in the same direction relative to their averages, but far from always.</p>
+                <p><strong>Correlation is not a share of variance.</strong> \(r = 0.51\) does <em>not</em> mean that about half of one series is explained by the other. The share is \(r^2\): \(0.51^2 = 0.26\), so a straight line through one accounts for about a quarter of the variation in the other, and three quarters is left unexplained. In a simple regression with an intercept, the regression’s \(R^2\) is exactly this \(r^2\) (<a href="#learn-r2">regression note 5</a>). The correlation itself is a measure of direction and closeness, not a percentage. The page shows the same calculation on the selected pair in its full-sample reading.</p>
+                <p><strong>What a correlation cannot tell you.</strong></p>
+                <ul>
+                    <li>It measures straight-line association, not causation. A high value does not show that one market drives the other; both may respond to the same news.</li>
+                    <li>A low value does not mean there is no economic relationship. The link may be non-linear, lagged, present only in some periods, or masked by other drivers.</li>
+                    <li>A few extreme periods can move it a long way. The page reports how much the single most influential period moves the full-sample value.</li>
+                    <li>The same pair can behave very differently in different periods. Compare the horizons, the rolling chart and the calendar years before relying on one number.</li>
+                    <li>A change in how a series is measured or quoted changes the result: a currency quoted the other way round flips the sign.</li>
+                </ul>
+                <p><strong>What this page cannot yet show.</strong> Some relationships desks watch closely, such as gold against US real yields, the S&amp;P 500 against Treasury yields, or EUR/USD against the gap between US and German yields, need series that have no free source licensed for this use. They are shown on the Markets page only as third-party displays, or not at all, and cannot be analysed here.</p>
+            </details>
+
+            <details class="analysis__explainer" id="learn-horizons">
+                <summary>Reading the 13-, 26- and 52-week horizons together</summary>
+                <p><strong>The question.</strong> Is the relationship between two markets the same now as it was over the past year, or over the whole sample?</p>
+                <p><strong>Who uses it.</strong> FX, rates and cross-asset desks routinely compare short and long correlation windows to spot when a familiar relationship starts to change, for example whether a currency is still trading on rate differentials.</p>
+                <p><strong>The calculation.</strong> Each horizon applies the ordinary correlation formula to the latest \(w\) changes only, where \(w\) is the window length: 13, 26 or 52 weekly changes. With \(N\) changes in the sample, the window uses changes \(t = N - w + 1, \dots, N\), so each latest reading is exactly the last point of the rolling chart for that window. At daily frequency the same spans are 63, 126 and 252 daily changes, about 13, 26 and 52 weeks of trading days; 13 daily changes would be under three weeks. At monthly frequency, 3 and 6 changes are too few, so only a horizon with at least 10 changes gets a coefficient.</p>
+                <p><strong>The full sample is a separate benchmark.</strong> It is computed once, from every aligned change in the period you chose. It is <em>not</em> the average of the rolling correlations, because each window measures deviations from its own averages, while the full sample measures deviations from the overall averages.</p>
+                <p><strong>A worked example (constructed numbers).</strong> Six changes, \(x_t = 1, 2, 3, 4, 5, 6\) and \(y_t = 1, 2, 3, 10, 9, 8\). In the first three, \(y_t\) rises with \(x_t\): \(r = +1\). In the last three it falls: \(r = -1\). The average of the two window correlations is 0. Over all six, \(\bar{x} = 3.5\) and \(\bar{y} = 5.5\); the cross-products of deviations sum to \(S_{xy} = 31.5\), and the squared deviations to \(S_{xx} = 17.5\) and \(S_{yy} = 77.5\). So</p>
+                <div class="equation">
+                    \[ \begin{aligned} r &amp;= \frac{S_{xy}}{\sqrt{S_{xx} S_{yy}}} = \frac{31.5}{\sqrt{17.5 \times 77.5}} \\ &amp;= \frac{31.5}{36.83} \approx 0.86 \end{aligned} \]
+                    <p class="equation__where-lead">where \(S_{xy} = \sum_{t=1}^{6} (x_t - \bar{x})(y_t - \bar{y})\), \(S_{xx} = \sum_{t=1}^{6} (x_t - \bar{x})^2\) and \(S_{yy} = \sum_{t=1}^{6} (y_t - \bar{y})^2\). Both \(x_t\) and \(y_t\) are higher in the second half, and that shared jump dominates the full-sample figure even though the two windows point in opposite directions.</p>
+                </div>
+                <p><strong>Reading the patterns.</strong> These are ways to frame a question, not diagnoses:</p>
+                <ul>
+                    <li><em>The 13-week reading falls while the 52-week stays high.</em> The short-term link has loosened but the longer relationship is still relatively strong. It may be a temporary change in what is moving the markets, an event-driven disruption, or the start of a regime shift; more evidence is needed to tell which.</li>
+                    <li><em>The 13-week reading rises while the 26- and 52-week stay low.</em> The markets have moved together more closely recently, but there is not yet enough evidence that the broader relationship has changed.</li>
+                    <li><em>All three decline together.</em> The weakening shows at every horizon, which points to a more sustained change in the factors driving the markets than a single episode would.</li>
+                    <li><em>Short and long horizons have opposite signs.</em> Statistically, recent changes have tended to line up the other way round from the longer pattern. The relationship may have changed direction as the market environment changed, or the short window may simply be noisy.</li>
+                </ul>
+                <p><strong>Limits.</strong> A short window rests on few observations: with 13 changes, an \(r\) of 0.50 has a 95% interval of roughly −0.07 to 0.82, so large swings can be pure sampling noise. The page says when the longer reading lies inside the short window’s interval. The windows are nested, not independent, so comparing them is a rough guide, not a test; no pattern here proves a structural break or predicts the next move.</p>
+                <p><strong>Going further.</strong> Professionals also use exponentially weighted correlations, which give recent observations more weight without a hard cut-off; formal tests for structural breaks; and models in which correlation itself changes over time. These are beyond this introductory tool.</p>
+            </details>
+
             <details class="analysis__explainer" id="learn-correlation-levels">
                 <summary>Why correlate changes, not levels</summary>
                 <p><strong>The question.</strong> Two series that both trended upwards over five years will look closely related in a chart of levels. Does that mean they move together?</p>

@@ -82,6 +82,72 @@ export function rollingCorrelation(keys, x, y, window) {
     return out;
 }
 
+// The latest reading at each horizon (DECISIONS.md D-036): the correlation over the last
+// `window` changes, which is exactly the final point of rollingCorrelation for that window,
+// so the readings and the rolling chart agree by construction. `firstKey` is the period the
+// first change starts from, so a window that uses every change starts there.
+// Windows shorter than `minN`, or longer than the sample, are returned without a
+// coefficient and with the reason, never as a number computed on too little data.
+export function horizonCorrelations(keys, x, y, firstKey, windows, minN = 10) {
+    const n = x.length;
+    return windows.map(function (window) {
+        if (window < minN) return { window: window, n: window, r: null, interval: null, reason: 'too-short', minN: minN };
+        if (n < window) return { window: window, n: n, r: null, interval: null, reason: 'sample-too-short' };
+        const start = n - window;
+        const r = pearson(x.slice(start), y.slice(start));
+        return {
+            window: window,
+            n: window,
+            r: r,
+            interval: fisherInterval(r, window),
+            reason: r === null ? 'no-variation' : null,
+            fromKey: start === 0 ? firstKey : keys[start - 1],
+            toKey: keys[n - 1],
+            wholeSample: start === 0
+        };
+    });
+}
+
+// The arithmetic mean of a rolling-correlation series. Shown only to teach that the
+// full-sample r is not this average: it is computed once, on every aligned change.
+export function meanRolling(rolling) {
+    if (!rolling.length) return null;
+    return mean(rolling.map(function (point) { return point.r; }));
+}
+
+// How much the full-sample r depends on its single most influential period: r is
+// recomputed without each period in turn, and the period whose removal moves r most is
+// reported. A simple sensitivity check for outliers, not a robust estimator.
+// Linear time: the sums are taken once around the full-sample means, and each removal
+// adjusts them (removing a point leaves deviations that sum to minus that point's own).
+export function mostInfluential(keys, x, y) {
+    const n = Math.min(x.length, y.length);
+    const full = pearson(x, y);
+    if (full === null || n < 4) return null;
+    const mx = mean(x.slice(0, n));
+    const my = mean(y.slice(0, n));
+    let sxx = 0;
+    let syy = 0;
+    let sxy = 0;
+    for (let index = 0; index < n; index += 1) {
+        sxx += (x[index] - mx) * (x[index] - mx);
+        syy += (y[index] - my) * (y[index] - my);
+        sxy += (x[index] - mx) * (y[index] - my);
+    }
+    let best = null;
+    for (let index = 0; index < n; index += 1) {
+        const dx = x[index] - mx;
+        const dy = y[index] - my;
+        const m = n - 1;
+        const vx = sxx - dx * dx - (dx * dx) / m;
+        const vy = syy - dy * dy - (dy * dy) / m;
+        if (vx <= 0 || vy <= 0) continue;
+        const r = Math.max(-1, Math.min(1, (sxy - dx * dy - (dx * dy) / m) / Math.sqrt(vx * vy)));
+        if (!best || Math.abs(r - full) > Math.abs(best.r - full)) best = { key: keys[index], index: index, x: x[index], y: y[index], r: r };
+    }
+    return best && Object.assign(best, { full: full, shift: best.r - full });
+}
+
 // Correlation within each calendar year of the sample (by the period a change ends
 // in), with its own N and interval. Years with fewer than `minN` changes are listed
 // without a coefficient rather than silently dropped.

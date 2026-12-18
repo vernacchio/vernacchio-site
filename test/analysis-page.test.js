@@ -123,7 +123,7 @@ describe('analysis page', () => {
 
     it('teaches frequency, changes, rebasing, correlation and regression, and warns against reading causation', () => {
         const page = new DOMParser().parseFromString(PAGE, 'text/html');
-        expect([...page.querySelectorAll('.analysis__explainer summary')].map((node) => node.textContent)).toHaveLength(21);
+        expect([...page.querySelectorAll('.analysis__explainer summary')].map((node) => node.textContent)).toHaveLength(23); // including the correlation-size and horizon notes (D-036)
         expect(page.querySelector('.analysis__caution').textContent).toMatch(/not that one market causes the other/);
     });
 });
