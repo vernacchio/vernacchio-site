@@ -40,6 +40,14 @@ export const TOPICS = Object.freeze([
         title: 'Regression on market data: rate differentials and USD/JPY',
         question: 'When the gap between US and Japanese two-year yields widens, how far has USD/JPY tended to move?',
         path: '/markets/econometrics/fx-regression/'
+    }),
+    Object.freeze({
+        id: 'rolling-correlation',
+        number: 3,
+        phase: 1,
+        title: 'Correlation and rolling correlation',
+        question: 'Is the link between two markets stable, or does one correlation number hide very different periods?',
+        path: '/markets/econometrics/rolling-correlation/'
     })
 ]);
 

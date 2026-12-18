@@ -1026,3 +1026,26 @@
 .lab__attribution {
     overflow-wrap: anywhere;
 }
+
+/* Topic 3: the rolling-correlation path, the full-sample line (.lab__ols) and the band a
+   constant correlation would give by sampling alone. */
+.lab__path {
+    fill: none;
+    stroke: #1f5f9e;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+}
+
+.lab__band {
+    fill: rgba(73, 71, 71, 0.1);
+}
+
+.lab__key--dashed {
+    height: 0;
+    border-top: 1.5px dashed #2f2d2d;
+    vertical-align: 0.25rem;
+}
+
+.lab__key--band {
+    background: rgba(73, 71, 71, 0.14);
+}

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <script src="/markets/js/econometrics/entry.js" data-topic="rolling-correlation"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Correlation and rolling correlation on market data: what r measures, its link to the regression slope, its confidence interval, how a moving window shows a relationship changing, and how much of that change sampling noise alone can explain." />
+    <meta name="market-data-endpoint" content="https://vernacchio-markets-api.theo-vernacchio.workers.dev/api/market-data" />
+    <title>Correlation and rolling correlation – Econometrics on the Trading Floor – Vernacch.io Markets</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <link rel="stylesheet" href="/lib/katex/katex.min.css" />
+    <link rel="stylesheet" href="/markets/markets.css" />
+    <link rel="stylesheet" href="/markets/econometrics/econometrics.css" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+</head>
+<body class="markets-page">
+    <header>
+        <nav class="navbar" aria-label="Main navigation">
+            <div class="navbar__container">
+                <a href="/" id="navbar__logo">Vernacch.io</a>
+                <ul class="navbar__menu">
+                    <li class="navbar__item">
+                        <a href="/" class="navbar__links">Home</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/articles/edition1.html" class="navbar__links">Articles</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/markets/" class="navbar__links" aria-current="page">Markets</a>
+                    </li>
+                    <li class="navbar__item">
+                        <a href="/contact/" class="navbar__links">Feedback</a>
+                    </li>
+                </ul>
+                <button
+                    class="navbar__toggle"
+                    id="mobile-menu"
+                    type="button"
+                    aria-label="Toggle navigation"
+                    aria-expanded="false"
+                >
+                    <span class="navbar__toggle-icon" aria-hidden="true"></span>
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <main class="markets lesson" data-topic="rolling-correlation">
+        <nav class="journey" data-journey aria-label="Econometrics on the Trading Floor: topics">
+            <p class="journey__title"><a href="/markets/#econometrics">Econometrics on the Trading Floor</a></p>
+        </nav>
+
+        <header class="lesson__header">
+            <p class="markets__eyebrow">Topic 3 · Core econometrics</p>
+            <h1>Correlation and rolling correlation</h1>
+            <p class="lesson__lead">
+                One number summarises how two markets have moved together over a sample. Recomputed week by week over a moving
+                window, it shows whether that link held throughout or came and went. This topic builds the correlation from the
+                regression slope of Topics 1 and 2, measures how much of its wandering sampling noise alone can explain, and shows
+                why the choice of window changes the story.
+            </p>
+            <nav class="lesson__contents" aria-label="In this topic">
+                <ol>
+                    <li><a href="#question">The question</a></li>
+                    <li><a href="#desk">On the desk</a></li>
+                    <li><a href="#intuition">From the slope to the correlation</a></li>
+                    <li><a href="#experiment">Experiment: a moving window on real data</a></li>
+                    <li><a href="#mathematics">The mathematics</a></li>
+                    <li><a href="#by-hand">The calculation by hand</a></li>
+                    <li><a href="#reading">Reading a rolling correlation</a></li>
+                    <li><a href="#limits">What it does not tell you</a></li>
+                    <li><a href="#markets">How desks build on it</a></li>
+                    <li><a href="#further">Further</a></li>
+                </ol>
+            </nav>
+        </header>
+
+        <section class="lesson__section" id="question" aria-labelledby="question-title">
+            <p class="lesson__step">The question</p>
+            <h2 id="question-title">Is the link between two markets stable, or does one correlation number hide very different periods?</h2>
+            <p>
+                Over ten years, weekly moves in two markets might have a correlation of 0.5. That could mean a steady, moderate
+                link every year. It could equally mean several years of close co-movement and several of none, averaged into one
+                figure. The single number cannot tell the two apart.
+            </p>
+            <p>
+                A <em>rolling correlation</em> asks the question again and again: what was the correlation over the last 26 weeks,
+                as of each week? Plotted over time, it shows when the relationship was strong, when it faded and when it
+                reversed. The harder question is which of those swings are real and which are just what a short sample does.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="desk" aria-labelledby="desk-title">
+            <p class="lesson__step">The market application</p>
+            <h2 id="desk-title">On the desk</h2>
+            <p>
+                <strong>Hedging.</strong> A trader who holds one position and hedges it with another relies on the two moving
+                together. With the best hedge ratio, the risk left over is a fraction \(\sqrt{1 - \rho^2}\) of the original, where
+                \(\rho\) is the correlation (derived below). At \(\rho = 0.9\) that still leaves 44% of the risk; at \(\rho = 0.7\),
+                71%. A hedge that worked when the correlation was 0.9 can leave far more risk than expected once it falls to 0.5.
+            </p>
+            <p>
+                <strong>Rates: curve trades.</strong> US 2-year and 10-year yields usually move together, closely but not one for
+                one. A <em>steepener</em> or <em>flattener</em> is a position on the gap between them, the 2s10s spread, so its risk
+                comes precisely from the part of their moves that is <em>not</em> shared. The lower the correlation, the more the
+                spread moves.
+            </p>
+            <p>
+                <strong>FX: rates and crosses.</strong> FX desks watch whether a currency is “trading on rates”: a high recent
+                correlation between USD/JPY and US yields says the pair has been driven by interest-rate expectations; a fall says
+                something else, such as risk appetite or intervention, has taken over (Topic 2). Being long EUR/USD and short
+                GBP/USD is close to a position in EUR/GBP, and its risk depends on how closely the two dollar pairs move together.
+            </p>
+            <p>
+                <strong>Risk management.</strong> Portfolio risk depends on correlations as much as on each position’s
+                volatility. Correlations between markets have tended to rise in sell-offs, just when diversification is needed most,
+                and they can change sign: the correlation between US stocks and Treasury prices, negative for most of the two
+                decades before 2022, turned positive when inflation became the dominant concern. A correlation estimated in calm
+                markets can be a poor guide in a crisis.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="intuition" aria-labelledby="intuition-title">
+            <p class="lesson__step">The intuition</p>
+            <h2 id="intuition-title">From the slope to the correlation</h2>
+            <p>
+                Topic 2’s slope said how far USD/JPY moved, in per cent, per basis point of yield. That answer has units, so it
+                cannot compare a yield-and-currency pair with a pair of yields. The correlation removes the units: it measures each
+                series’ moves in its own standard deviations. Then it asks how closely those standardised moves line up.
+            </p>
+            <ul>
+                <li><strong>Sign:</strong> positive when above-average moves in one tend to come with above-average moves in the
+                    other; negative when they come with below-average moves.</li>
+                <li><strong>Size:</strong> between \(-1\) and \(+1\). At \(\pm 1\) the points lie exactly on a line; at 0 there is
+                    no straight-line relationship.</li>
+                <li><strong>A rolling window</strong> applies the same calculation to only the latest \(w\) weeks, then moves
+                    forward a week and repeats. Each value uses fresh averages for its own window.</li>
+            </ul>
+            <p>
+                The choice of \(w\) is a trade-off. A short window reacts quickly to change but each value rests on few
+                observations, so it is noisy. A long window is steadier but slow to show a break, and it blurs a short episode into
+                its surroundings.
+            </p>
+        </section>
+
+        <section class="lesson__section lesson__section--wide" id="experiment" aria-labelledby="experiment-title">
+            <p class="lesson__step">The experiment</p>
+            <h2 id="experiment-title">A moving window on real data</h2>
+            <p class="lesson__narrow">
+                Ten years of weekly changes for three pairs from three desks. The blue line is the rolling correlation; the dashed
+                line is the correlation over all ten years. The shaded band is the range a single window would usually show
+                <em>if the correlation had been constant</em> at the full-sample value: the spread sampling alone produces. Move the
+                window length and watch the band and the line change.
+            </p>
+            <div class="lab" data-lab="rolling-correlation" id="lab-rolling-correlation">
+                <p class="lab__fallback">This experiment needs JavaScript and the site’s market-data service. The calculation it shows is worked by hand below.</p>
+            </div>
+            <div class="lesson__narrow">
+                <p><strong>Things to try.</strong></p>
+                <ul>
+                    <li>Set the window to 13 weeks, then to 104. The band narrows as the window lengthens, and so does the line’s
+                        wandering. Notice which swings survive in the longer window.</li>
+                    <li>Compare the pairs. US 2-year and 10-year yields share most of their moves, so their correlation is high and
+                        fairly steady. USD/JPY against the US 2-year yield is lower and moves around much more.</li>
+                    <li>Look at how often the line leaves the band. If it rarely does, sampling noise could explain the wandering;
+                        if it often does, the relationship itself has probably changed.</li>
+                    <li>Compare the full-sample \(r\) with the average of the rolling values, both reported beside the chart. They
+                        are not the same.</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="lesson__section" id="mathematics" aria-labelledby="mathematics-title">
+            <p class="lesson__step">The mathematics</p>
+            <h2 id="mathematics-title">The correlation, its interval and the window</h2>
+            <p>For \(N\) pairs of changes \((x_t, y_t)\), the sample correlation is</p>
+            <div class="equation">
+                \[ r = \frac{S_{xy}}{\sqrt{S_{xx}\, S_{yy}}} \]
+                <p class="equation__where-lead">where \(S_{xy} = \sum_{t=1}^{N} (x_t - \bar{x})(y_t - \bar{y})\),
+                    \(S_{xx} = \sum_{t=1}^{N} (x_t - \bar{x})^2\), \(S_{yy} = \sum_{t=1}^{N} (y_t - \bar{y})^2\), and \(\bar{x}\),
+                    \(\bar{y}\) are the averages. \(r\) estimates \(\rho\), the correlation in the process that generated the
+                    data.</p>
+            </div>
+            <p><strong>Its link to the slope.</strong> The regression slope of Topics 1 and 2 is \(\hat{\beta} = S_{xy} / S_{xx}\).
+                Dividing \(r\) by \(\hat{\beta}\) and rearranging gives</p>
+            <div class="equation">
+                \[ \hat{\beta} = r\, \frac{s_y}{s_x}, \qquad R^2 = r^2 \]
+                <p class="equation__where-lead">where \(s_x = \sqrt{S_{xx} / (N - 1)}\) and \(s_y = \sqrt{S_{yy} / (N - 1)}\) are the
+                    standard deviations of the changes. The slope is the correlation rescaled into the units of \(y\) per unit of
+                    \(x\); in a simple regression, \(R^2\) is the square of the correlation.</p>
+            </div>
+            <p><strong>How precise is \(r\)?</strong> Its sampling distribution is lopsided near \(\pm 1\), so the interval is built on
+                a transformed scale, Fisher’s \(z\), where it is close to normal:</p>
+            <div class="equation">
+                \[ z = \tfrac{1}{2} \ln \frac{1 + r}{1 - r}, \qquad \SE(z) \approx \frac{1}{\sqrt{N - 3}} \]
+                \[ \text{95\% interval: } \tanh\!\Big(z \pm \frac{1.96}{\sqrt{N - 3}}\Big) \]
+                <p class="equation__where-lead">where \(\ln\) is the natural logarithm and \(\tanh\) turns \(z\) back into a
+                    correlation (\(\tanh z = r\)). 1.96 is the 97.5th percentile of the standard normal distribution. The
+                    approximation assumes independent pairs of changes from a bivariate normal distribution.</p>
+            </div>
+            <p><strong>The rolling correlation.</strong> The same formula over the \(w\) changes ending at week \(t\):</p>
+            <div class="equation">
+                \[ r^{(w)}_t = \frac{\sum_{k=t-w+1}^{t} (x_k - \bar{x}_t)(y_k - \bar{y}_t)}{\sqrt{\sum_{k} (x_k - \bar{x}_t)^2 \sum_{k} (y_k - \bar{y}_t)^2}} \]
+                <p class="equation__where-lead">where \(k\) runs over the window, weeks \(t - w + 1\) to \(t\), and \(\bar{x}_t\),
+                    \(\bar{y}_t\) are the averages within that window only. The first value is at \(t = w\).</p>
+            </div>
+            <p><strong>The band in the experiment.</strong> If \(\rho\) were constant and equal to the full-sample \(r\), a single
+                window of \(w\) changes would fall inside the Fisher interval for \(N = w\), centred on that \(r\), about 95% of the
+                time. With \(r = 0.5\): about 0.14 to 0.74 for 26 weeks, 0.26 to 0.68 for 52 weeks, and \(-0.07\) to 0.82 for 13
+                weeks. A rolling line that keeps leaving the band is moving more than sampling alone would usually move it.</p>
+            <details class="lesson__details">
+                <summary>Why the hedge leaves \(\sqrt{1 - \rho^2}\) of the risk</summary>
+                <p>Hold one unit of \(y\) and sell \(h\) units of \(x\). The hedged position changes by \(y_t - h x_t\), with
+                    variance</p>
+                \[ \Var(y - hx) = \sigma_y^2 - 2h \Cov(x, y) + h^2 \sigma_x^2 \]
+                <p>where \(\sigma_x^2\), \(\sigma_y^2\) are the variances of the changes. The variance is smallest at
+                    \(h^{*} = \Cov(x, y) / \sigma_x^2\), which is the regression slope \(\beta\). Substituting \(h^{*}\) and
+                    \(\Cov(x, y) = \rho\, \sigma_x \sigma_y\) leaves</p>
+                \[ \Var(y - h^{*} x) = \sigma_y^2 (1 - \rho^2) \]
+                <p>so the hedged position’s standard deviation is \(\sigma_y \sqrt{1 - \rho^2}\). The same formula describes a
+                    curve spread: the less two yields share their moves, the more the spread between them moves.</p>
+            </details>
+            <details class="lesson__details">
+                <summary>Why the full-sample \(r\) is not the average of the rolling values</summary>
+                <p>Each window measures deviations from its own averages \(\bar{x}_t\) and \(\bar{y}_t\); the full sample measures
+                    them from the overall averages. If both series move up together between two windows, without co-moving
+                    within either, the full-sample \(r\) picks that shared shift up and the windows do not. The converse also
+                    happens. The two are different questions, so neither is the “right” one: the full sample asks about the whole
+                    period, the rolling window about each stretch within it.</p>
+            </details>
+        </section>
+
+        <section class="lesson__section" id="by-hand" aria-labelledby="by-hand-title">
+            <p class="lesson__step">The calculation by hand</p>
+            <h2 id="by-hand-title">Eight weeks, step by step</h2>
+            <p>
+                Eight weeks of changes: <strong>constructed numbers for illustration, not market records</strong>. \(x_t\) is a
+                yield change in basis points and \(y_t\) a currency return in per cent. They were built so that the two move
+                together in the first four weeks and in opposite directions in the last four, and so that both averages are zero.
+                The experiment above shows the same steps on the real sample under “The calculation on this sample”.
+            </p>
+            <div class="analysis__table-wrap lesson__table">
+                <table class="analysis__table" data-worked-corr>
+                    <caption class="visually-hidden">Eight constructed weeks of changes, with the correlation calculation</caption>
+                    <thead>
+                        <tr><th scope="col">Week \(t\)</th><th scope="col" class="num">\(x_t\) (bp)</th><th scope="col" class="num">\(y_t\) (%)</th><th scope="col" class="num">\(x_t y_t\)</th><th scope="col" class="num">\(x_t^2\)</th><th scope="col" class="num">\(y_t^2\)</th><th scope="col" class="num">\(r^{(4)}_t\)</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><th scope="row">1</th><td class="num">+4</td><td class="num">+0.3</td><td class="num">+1.2</td><td class="num">16</td><td class="num">0.09</td><td class="num"></td></tr>
+                        <tr><th scope="row">2</th><td class="num">−2</td><td class="num">−0.2</td><td class="num">+0.4</td><td class="num">4</td><td class="num">0.04</td><td class="num"></td></tr>
+                        <tr><th scope="row">3</th><td class="num">+6</td><td class="num">+0.2</td><td class="num">+1.2</td><td class="num">36</td><td class="num">0.04</td><td class="num"></td></tr>
+                        <tr><th scope="row">4</th><td class="num">−4</td><td class="num">−0.3</td><td class="num">+1.2</td><td class="num">16</td><td class="num">0.09</td><td class="num">+0.95</td></tr>
+                        <tr><th scope="row">5</th><td class="num">+3</td><td class="num">−0.3</td><td class="num">−0.9</td><td class="num">9</td><td class="num">0.09</td><td class="num">+0.72</td></tr>
+                        <tr><th scope="row">6</th><td class="num">−5</td><td class="num">+0.3</td><td class="num">−1.5</td><td class="num">25</td><td class="num">0.09</td><td class="num">0.00</td></tr>
+                        <tr><th scope="row">7</th><td class="num">+1</td><td class="num">−0.1</td><td class="num">−0.1</td><td class="num">1</td><td class="num">0.01</td><td class="num">−0.55</td></tr>
+                        <tr><th scope="row">8</th><td class="num">−3</td><td class="num">+0.1</td><td class="num">−0.3</td><td class="num">9</td><td class="num">0.01</td><td class="num">−0.99</td></tr>
+                        <tr class="analysis__total"><th scope="row">Sum</th><td class="num">0</td><td class="num">0</td><td class="num">1.2</td><td class="num">116</td><td class="num">0.46</td><td class="num"></td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <ol class="analysis__steps lesson__steps">
+                <li><strong>The full sample.</strong> Both averages are zero, so each value is its own deviation, and the column sums
+                    are \(S_{xy} = 1.2\), \(S_{xx} = 116\) and \(S_{yy} = 0.46\):
+                    <div class="equation">
+                        \[ \begin{aligned} r &amp;= \frac{1.2}{\sqrt{116 \times 0.46}} \\ &amp;= \frac{1.2}{7.305} = 0.164 \end{aligned} \]
+                    </div>
+                </li>
+                <li><strong>Its interval.</strong> \(z = \tfrac{1}{2} \ln (1.164 / 0.836) = 0.166\), and \(1.96 / \sqrt{8 - 3} =
+                    0.877\):
+                    <div class="equation">
+                        \[ \begin{aligned} &amp;\tanh(0.166 \pm 0.877) \\ &amp;\quad = [-0.611,\ 0.779] \end{aligned} \]
+                    </div>
+                    Eight weeks say almost nothing: the interval runs from a clearly negative to a strongly positive correlation.</li>
+                <li><strong>The first 4-week window</strong> (weeks 1 to 4). Within it \(\bar{x}_4 = 1\) and \(\bar{y}_4 = 0\), so the
+                    deviations of \(x\) are 3, −3, 5, −5 and those of \(y\) are the values themselves. Then \(S_{xy} = 0.9 + 0.6 +
+                    1.0 + 1.5 = 4.0\), \(S_{xx} = 9 + 9 + 25 + 25 = 68\) and \(S_{yy} = 0.26\):
+                    <div class="equation">
+                        \[ \begin{aligned} r^{(4)}_4 &amp;= \frac{4.0}{\sqrt{68 \times 0.26}} \\ &amp;= \frac{4.0}{4.205} = 0.951 \end{aligned} \]
+                    </div>
+                </li>
+                <li><strong>Slide the window.</strong> Repeating for weeks 2 to 5, 3 to 6, 4 to 7 and 5 to 8 gives the last column:
+                    0.95, 0.72, 0.00, −0.55, −0.99. The link is strong and positive, fades to nothing, then is strong and negative.</li>
+                <li><strong>Average against full sample.</strong> The five rolling values average 0.03; the full-sample \(r\) is 0.16.
+                    Neither describes either half of the sample.</li>
+                <li><strong>The band for \(w = 4\).</strong> If the correlation had been constant at 0.164, a 4-week window would
+                    usually fall within \(\tanh(0.166 \pm 1.96 / \sqrt{4 - 3}) = [-0.946,\ 0.972]\): almost the whole range. With
+                    four observations, even a swing from 0.95 to −0.99 is not, on its own, evidence of change. Real windows need to
+                    be much longer, which is why the experiment starts at 13 weeks.</li>
+            </ol>
+            <p>
+                In a spreadsheet, <code>=CORREL(B2:B9, C2:C9)</code> gives the full-sample \(r\), <code>=FISHER(r)</code> and
+                <code>=FISHERINV(z)</code> convert to and from \(z\), and <code>=CORREL(B2:B5, C2:C5)</code> copied down gives the
+                rolling column.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="reading" aria-labelledby="reading-title">
+            <p class="lesson__step">The interpretation</p>
+            <h2 id="reading-title">Reading a rolling correlation</h2>
+            <p>
+                <strong>Start with the band.</strong> Swings inside it are what a steady relationship would produce from a sample
+                of \(w\) weeks. A line that stays outside it for long stretches, or keeps crossing from one edge to the other, is
+                harder to explain without a real change.
+            </p>
+            <p>
+                <strong>Neighbouring values are not independent.</strong> Consecutive windows share \(w - 1\) of their \(w\) weeks,
+                so the line is smooth, and once it is outside the band it tends to stay there for a while. The share of windows
+                outside the band is a useful description, but it is not a formal test, and it should not be compared with 5% too
+                strictly.
+            </p>
+            <p>
+                <strong>A change shows up late and leaves late.</strong> A week that matters enters the window and stays for \(w\)
+                weeks, then drops out all at once, which can make the line jump for no new reason. With a 52-week window, a
+                relationship that changed in January is only fully reflected the following January.
+            </p>
+            <p>
+                <strong>Then ask why.</strong> A rolling correlation shows <em>when</em> a relationship changed, not <em>why</em>.
+                Central-bank decisions, interventions, a shift in what the market is focused on, or one extreme week can all be
+                behind a move; the chart cannot say which.
+            </p>
+        </section>
+
+        <section class="lesson__section" id="limits" aria-labelledby="limits-title">
+            <p class="lesson__step">The limitations</p>
+            <h2 id="limits-title">What it does not tell you</h2>
+            <ul>
+                <li><strong>It is not causal.</strong> A high correlation does not show that one market moves the other; both can
+                    respond to the same news.</li>
+                <li><strong>Straight lines only.</strong> \(r\) measures linear co-movement. Two markets that move together only in
+                    large sell-offs, for example, can show a low correlation in normal weeks.</li>
+                <li><strong>Outliers.</strong> In a short window one extreme week can dominate the result, and the line jumps when
+                    that week enters and again when it leaves.</li>
+                <li><strong>The band is approximate.</strong> It assumes independent, roughly normal changes. Market changes have fat
+                    tails and calm and turbulent spells, so the true range from sampling alone is usually wider than drawn, and
+                    some excursions outside the band are still noise.</li>
+                <li><strong>Choosing the window after looking.</strong> Trying many windows and keeping the one that shows the most
+                    striking pattern finds patterns in noise. Decide the window, or compare a few fixed ones, before drawing
+                    conclusions.</li>
+                <li><strong>Timing.</strong> FRED exchange rates are the noon New York rates; Treasury yields are end-of-day. Weekly
+                    changes keep this mismatch small but do not remove it.</li>
+                <li><strong>It is not a forecast.</strong> The latest window describes the recent past. Correlations can change
+                    abruptly, and often do so in stress, which is when they matter most.</li>
+            </ul>
+        </section>
+
+        <section class="lesson__section" id="markets" aria-labelledby="markets-application-title">
+            <p class="lesson__step">The professional application</p>
+            <h2 id="markets-application-title">How desks build on it</h2>
+            <ul>
+                <li><strong>Exponentially weighted correlations.</strong> Instead of a hard cut-off, every past week counts, with a
+                    weight that shrinks geometrically with age (RiskMetrics used a daily decay factor of 0.94). The estimate
+                    reacts quickly without the jump when an old week drops out.</li>
+                <li><strong>Correlation that changes by design.</strong> Models such as dynamic conditional correlation (DCC)
+                    treat the correlation itself as a time series, estimated together with each market’s changing volatility.
+                    They belong to a later stage of this curriculum.</li>
+                <li><strong>Implied correlation.</strong> Option prices give the market’s own expectation. Because EUR/GBP is
+                    EUR/USD divided by GBP/USD, the three pairs’ implied volatilities pin down the correlation the options market
+                    is pricing between the two dollar pairs:
+                    <div class="equation">
+                        \[ \begin{aligned} \sigma_{\text{EUR/GBP}}^2 &amp;= \sigma_{\text{EUR/USD}}^2 + \sigma_{\text{GBP/USD}}^2 \\ &amp;\quad - 2 \rho\, \sigma_{\text{EUR/USD}}\, \sigma_{\text{GBP/USD}} \end{aligned} \]
+                        <p class="equation__where-lead">where each \(\sigma\) is the volatility of a pair’s log returns.</p>
+                    </div>
+                </li>
+                <li><strong>Stress tests.</strong> Risk teams recompute portfolio risk with correlations from past crises, because
+                    the calm-market estimate is the one most likely to fail when it is needed.</li>
+                <li><strong>Rank correlation.</strong> Spearman’s correlation uses the ranks of the changes rather than their
+                    values, so a single extreme week matters less.</li>
+            </ul>
+        </section>
+
+        <section class="lesson__section" id="further" aria-labelledby="further-title">
+            <p class="lesson__step">Further exploration</p>
+            <h2 id="further-title">Further</h2>
+            <ul>
+                <li>The Analysis page runs correlations on any pair of connected series, with the latest 13-, 26- and 52-week
+                    readings, the calendar years and the most influential week. Its notes cover
+                    <a href="/markets/analysis/#learn-correlation">what correlation measures</a>,
+                    <a href="/markets/analysis/#learn-correlation-reading">how to read a coefficient</a>,
+                    <a href="/markets/analysis/#learn-horizons">the 13-, 26- and 52-week horizons</a> and
+                    <a href="/markets/analysis/#learn-rolling">rolling windows and sub-periods</a>.</li>
+                <li>Why correlations are computed on changes, not levels:
+                    <a href="/markets/analysis/#learn-correlation-levels">changes, not levels</a>.</li>
+            </ul>
+        </section>
+
+        <nav class="pager" data-pager aria-label="Topics">
+            <a class="pager__link pager__link--hub" href="/markets/#econometrics"><span class="pager__label">All topics</span><span class="pager__title">Econometrics on the Trading Floor</span></a>
+        </nav>
+
+        <p class="markets__feedback">
+            Is something unclear, or did the experiment behave unexpectedly?
+            <a href="/contact/">Send feedback <span aria-hidden="true">→</span></a>
+        </p>
+    </main>
+
+    <footer class="markets__footer">
+        <a href="/">Vernacch.io</a>
+        <span>Independent market research and macro commentary.</span>
+        <a href="/contact/">Feedback</a>
+    </footer>
+
+    <script src="/script.js"></script>
+    <script defer src="/lib/katex/katex.min.js"></script>
+    <script type="module" src="/markets/js/econometrics/app.js"></script>
+</body>
+</html>
