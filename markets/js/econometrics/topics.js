@@ -32,6 +32,14 @@ export const TOPICS = Object.freeze([
         title: 'Introduction to regression',
         question: 'When one thing changes, how much does another tend to change with it?',
         path: '/markets/econometrics/regression/'
+    }),
+    Object.freeze({
+        id: 'fx-regression',
+        number: 2,
+        phase: 1,
+        title: 'Regression on market data: US yields and USD/JPY',
+        question: 'When US two-year yields rise, how far has USD/JPY tended to move?',
+        path: '/markets/econometrics/fx-regression/'
     })
 ]);
 

@@ -62,7 +62,8 @@ export function startLearningPage(root = document) {
 
 // Interactive labs, loaded only on the pages that use them: <div data-lab="least-squares">.
 const LABS = Object.freeze({
-    'least-squares': function () { return import('./labs/least-squares.js').then(function (module) { return module.mountLeastSquaresLab; }); }
+    'least-squares': function () { return import('./labs/least-squares.js').then(function (module) { return module.mountLeastSquaresLab; }); },
+    'fx-regression': function () { return import('./labs/fx-regression.js').then(function (module) { return module.mountFxRegressionLab; }); }
 });
 
 export function mountLabs(root = document) {

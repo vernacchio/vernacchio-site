@@ -1,5 +1,6 @@
 """Reference values for the constructed teaching data of Econometrics on the Trading Floor
-(ROADMAP.md M8, DECISIONS.md D-027). Topic 1: the ice-cream kiosk.
+(ROADMAP.md M8, DECISIONS.md D-027). Topic 1: the ice-cream kiosk. Topic 2: six constructed
+weeks of US 2-year yield changes and USD/JPY returns (labs/fx-regression.js WORKED).
 
 Computed independently with numpy and statsmodels OLS, not by porting the JavaScript.
 The data are constructed for teaching, not observations; they are copied from
@@ -13,10 +14,13 @@ import json
 import numpy as np
 import statsmodels
 import statsmodels.api as sm
+from scipy import stats
 
 TEMPERATURE = [14, 16, 17, 19, 21, 22, 24, 26, 28, 30]
 SALES = [96, 132, 128, 124, 130, 166, 146, 186, 172, 210]
 FESTIVAL = {"temperature": 15, "sales": 215}
+FX_YIELD_CHANGES = [-10, -6, -2, 2, 6, 10]
+FX_RETURNS = [-0.6, -0.1, -0.3, 0.2, 0.5, 0.3]
 
 
 def fit(x, y):
@@ -40,6 +44,12 @@ def fit(x, y):
         "r": float(np.corrcoef(x, y)[0, 1]),
         "fitted": [float(v) for v in result.fittedvalues],
         "residuals": [float(v) for v in result.resid],
+        "residualSE": float(np.sqrt(result.ssr / result.df_resid)),
+        "seSlope": float(result.bse[1]),
+        "tSlope": float(result.tvalues[1]),
+        "pSlope": float(result.pvalues[1]),
+        "ciSlope": [float(v) for v in result.conf_int(alpha=0.05)[1]],
+        "df": int(result.df_resid),
     }
 
 
@@ -65,5 +75,11 @@ reference = {
             for a, b in [(70, 3), (0, 7), (149, 0), (21.5, 5.9), (40, 5)]
         ],
     },
+}
+reference["fxWorked"] = {
+    "yieldChanges": FX_YIELD_CHANGES,
+    "returns": FX_RETURNS,
+    "fit": fit(FX_YIELD_CHANGES, FX_RETURNS),
+    "tCritical": float(stats.t.ppf(0.975, len(FX_RETURNS) - 2)),
 }
 print(json.dumps(reference, indent=2))
